@@ -30,7 +30,7 @@ frontend/
     src/
       catalogo/              # referencias, temáticas y selección de niveles
       practica/              # captura, evaluación y vista de resultados
-      progreso/              # misión, puntos e insignia en memoria
+      progreso/              # misión, puntos e insignia en memoria; perfiles locales (compilación personal)
       interfaz/              # navegación, iconos y ciclo de vida del quiosco
       anotador/              # anotación y descarga de referencias
       investigacion/         # modo investigación y anotación ciega LOPDP
@@ -51,7 +51,7 @@ Vite compone las vistas y compila Tailwind. Los componentes de cada función con
 
 Lucide aporta los iconos y las transiciones CSS respetan la preferencia de movimiento reducido.
 
-FastAPI valida las solicitudes y evalúa en memoria. El dominio geométrico comparte convenciones y pruebas de paridad con el motor TypeScript. La API histórica con persistencia se mantiene en una aplicación separada, que también aloja el laboratorio de investigación. [Instalación y privacidad del quiosco](QUIOSCO.md) · [Laboratorio LOPDP](LABORATORIO.md)
+FastAPI valida las solicitudes y evalúa en memoria. El dominio geométrico comparte convenciones y pruebas de paridad con el motor TypeScript. La API histórica con persistencia se mantiene en una aplicación separada, que también aloja el laboratorio de investigación. [Instalación y privacidad del quiosco](QUIOSCO.md) · [Laboratorio LOPDP](LABORATORIO.md) · [Perfiles y progreso](PERFILES.md)
 
 Docker conserva el nombre de proyecto `deploy` y el volumen `deploy_pgdata`. La configuración existente está en `deploy/.env`.
 

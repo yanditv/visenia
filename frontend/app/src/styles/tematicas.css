@@ -48,7 +48,8 @@
   }
 }
 
-.theme-card[data-available='false'] {
+.theme-card[data-available='false'],
+.theme-card[data-locked='true'] {
   border-style: dashed;
 }
 

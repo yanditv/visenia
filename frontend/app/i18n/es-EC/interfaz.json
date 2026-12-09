@@ -169,5 +169,12 @@
   "param_kinema": "Orientación de la palma (kinema)",
   "param_toponema": "Ubicación (toponema)",
   "param_kinesema": "Movimiento (kinesema)",
-  "param_prosoponema": "Expresión facial (prosoponema)"
+  "param_prosoponema": "Expresión facial (prosoponema)",
+  "perfil_aprendiz": "Perfil",
+  "cambiar_perfil": "Perfil activo",
+  "nuevo_perfil": "Crear nuevo perfil",
+  "crear_perfil": "Crear",
+  "nombre_perfil_placeholder": "Ej: Ana, Carlos",
+  "exportar_progreso": "Exportar respaldo JSON",
+  "importar_progreso": "Importar respaldo JSON"
 }

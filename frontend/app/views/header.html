@@ -53,6 +53,42 @@
         </div>
       </details>
 
+      <details class="settings" name="header-menu" id="profile-menu" hidden>
+        <summary id="profile-trigger">
+          <span data-lucide="users-round"></span>
+          {{perfil_aprendiz}}
+          <span data-lucide="chevron-down" class="disclosure-chevron"></span>
+        </summary>
+        <div class="settings-fields">
+          <p id="perfil-resumen" class="metric-note" role="status"></p>
+          <label class="setting-field" for="select-perfil">
+            <span>{{cambiar_perfil}}</span>
+            <select id="select-perfil"></select>
+          </label>
+          <div class="setting-field">
+            <label for="input-nuevo-perfil">{{nuevo_perfil}}</label>
+            <input
+              id="input-nuevo-perfil"
+              type="text"
+              maxlength="40"
+              autocomplete="off"
+              placeholder="{{nombre_perfil_placeholder}}"
+            />
+          </div>
+          <button id="btn-crear-perfil" type="button" class="btn btn-secondary">
+            {{crear_perfil}}
+          </button>
+          <button id="btn-exportar-progreso" type="button" class="btn btn-secondary">
+            {{exportar_progreso}}
+          </button>
+          <button id="btn-importar-progreso" type="button" class="btn btn-secondary">
+            {{importar_progreso}}
+          </button>
+          <input id="input-importar-progreso" type="file" accept="application/json" hidden />
+          <p id="perfil-msg" class="metric-note" role="status"></p>
+        </div>
+      </details>
+
       <details class="settings" name="header-menu" id="settings-menu">
         <summary id="settings-trigger">
           <span data-lucide="settings-2"></span>

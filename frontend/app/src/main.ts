@@ -7,8 +7,11 @@ import type { VisionRunner } from './vision/vision-runner';
 import type { VrmAvatarViewer } from './avatar/vrm-avatar-viewer';
 import { AnnotationService } from './anotador/annotation-service';
 import { createAnnotationPanel } from './anotador/annotation-panel';
+import { PERFILES } from './entorno';
 import { InvestigacionService } from './investigacion/investigacion-service';
 import { createLaboratorioPanel } from './investigacion/laboratorio-panel';
+import { createPerfilPanel } from './progreso/perfil-panel';
+import { ProgresoService } from './progreso/progreso-service';
 import { instalarTrayectoria } from './progreso/trayectoria';
 import { instalarQuiosco } from './interfaz/quiosco';
 import { crearReto } from './reto/reto';
@@ -103,6 +106,16 @@ const laboratorio = createLaboratorioPanel(document, new InvestigacionService(),
   habilitado: () => !document.getElementById('authoring-tools')!.hidden,
   ruta: window.location?.pathname,
 });
+// Perfiles persistentes solo en la compilación personal; el quiosco público guarda el avance en memoria.
+const perfiles = PERFILES
+  ? createPerfilPanel(document, new ProgresoService(), {
+      alCambiar: () => {
+        refreshThemes();
+        if (mapUnit !== null && activeUnit === null) showMap(mapUnit, false);
+      },
+    })
+  : undefined;
+const idsDeUnidad = (unidad: number) => catalogoService.getCatalog(unidad).map((ref) => ref.id);
 const catalogoService = new CatalogoPlayerService();
 const probarSena = document.getElementById('probar-sena') as HTMLButtonElement;
 const practicaLsec = new PracticaLsec(
@@ -117,7 +130,10 @@ const practicaLsec = new PracticaLsec(
     else delete estado.dataset.estado;
     if (estado.textContent !== texto) estado.textContent = texto;
   },
-  (captura) => laboratorio.registrarEvaluacion(captura)
+  (captura) => {
+    laboratorio.registrarEvaluacion(captura);
+    perfiles?.registrarEvaluacion(captura);
+  }
 );
 const reconocimientoLibre = document.getElementById('reconocimiento-libre') as HTMLInputElement;
 const manoPreferida = document.getElementById('preferred-hand') as HTMLSelectElement;
@@ -280,7 +296,8 @@ function refreshThemes(): void {
     (unit) => catalogoService.getCatalog(unit),
     mejoresNotas,
     catalogLoading ? 'loading' : catalogoService.getIsLoaded() ? 'ready' : 'error',
-    (unit, referenceId) => showMap(unit, true, referenceId)
+    (unit, referenceId) => showMap(unit, true, referenceId),
+    perfiles && ((unit) => perfiles.desbloqueo(unit, idsDeUnidad))
   );
   const niveles = referenciasParaReto();
   startChallenge.disabled = niveles.length < 2;
@@ -377,7 +394,11 @@ function showMap(unit: number, focus = true, referenceId?: string): void {
         ? catalogoService.getNivel()?.id
         : undefined),
     mejoresNotas,
-    !focus
+    !focus,
+    perfiles && {
+      estrellasPorSena: perfiles.estrellas,
+      desbloqueo: perfiles.desbloqueo(unit, idsDeUnidad),
+    }
   );
   mapRetry.hidden = catalogLoading || catalogoService.getIsLoaded();
   document.getElementById('map-challenge')!.hidden = referenciasParaReto(unit).length < 2;
@@ -700,7 +721,7 @@ function finalizarVisita() {
   welcomeView.hidden = false;
   document.getElementById('visit-nav')!.hidden = true;
   document.getElementById('nav-finish')!.hidden = true;
-  for (const menu of ['authoring-tools', 'settings-menu']) {
+  for (const menu of ['authoring-tools', 'profile-menu', 'settings-menu']) {
     const details = document.getElementById(menu) as HTMLDetailsElement;
     details.open = false;
   }

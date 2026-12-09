@@ -223,6 +223,9 @@ exports.boot = (options = {}) => {
     './render/skeleton-renderer': { SkeletonRenderer: Renderer },
     './anotador/annotation-panel': load('src/anotador/annotation-panel.ts'),
     './anotador/annotation-service': { AnnotationService: Annotation },
+    './entorno': { PERFILES: options.perfiles === true },
+    './progreso/progreso-service': load('src/progreso/progreso-service.ts'),
+    './progreso/perfil-panel': load('src/progreso/perfil-panel.ts'),
     './investigacion/investigacion-service': load('src/investigacion/investigacion-service.ts'),
     './investigacion/laboratorio-panel': load('src/investigacion/laboratorio-panel.ts'),
   };

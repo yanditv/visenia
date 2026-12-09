@@ -1,4 +1,5 @@
-import { themes } from '../../i18n/es-EC/mensajes';
+import { mapa, themes } from '../../i18n/es-EC/mensajes';
+import type { EstadoDesbloqueoUnidad } from '../progreso/progreso-service';
 import type { Nivel } from './catalogo-service';
 
 export function renderThemes(
@@ -6,7 +7,8 @@ export function renderThemes(
   getCatalog: (unit: number) => readonly Nivel[],
   mejoresNotas: ReadonlyMap<string, number | undefined>,
   estado: 'loading' | 'ready' | 'error',
-  openUnit: (unit: number, referenceId?: string) => void
+  openUnit: (unit: number, referenceId?: string) => void,
+  desbloqueo?: (unit: number) => EstadoDesbloqueoUnidad
 ): void {
   const themesGrid = document.getElementById('tematicas-grid')!;
   const focused = (document.activeElement as HTMLElement | null)?.dataset.unit;
@@ -25,6 +27,8 @@ export function renderThemes(
     if (!siguiente && pendiente)
       siguiente = { unidad: index + 1, glosa: pendiente.glosa, id: pendiente.id };
     card.dataset.available = String(refs.length > 0);
+    const bloqueo = desbloqueo?.(index + 1);
+    if (bloqueo) card.dataset.locked = String(!bloqueo.desbloqueada);
     const chip = document.createElement('span');
     chip.className = 'theme-icon';
     chip.setAttribute('aria-hidden', 'true');
@@ -37,7 +41,15 @@ export function renderThemes(
       ['theme-description', description],
       [
         'theme-count',
-        refs.length ? `${practicadas} de ${refs.length} practicadas` : 'Próximamente',
+        refs.length && bloqueo && !bloqueo.desbloqueada
+          ? mapa.unidadBloqueada(
+              bloqueo.unidadPrevia ?? index,
+              bloqueo.completadas,
+              bloqueo.requeridas
+            )
+          : refs.length
+            ? `${practicadas} de ${refs.length} practicadas`
+            : 'Próximamente',
       ],
     ]) {
       const span = document.createElement('span');

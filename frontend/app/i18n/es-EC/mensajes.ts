@@ -84,6 +84,14 @@ export const mensajes = {
   ) =>
     `Ubicación: ${ubicacion} • Movimiento: ${movimiento} • Forma: ${forma} • Palma: ${palma} • Expresión: ${expresion ? 'requerida' : 'neutra'}`,
 };
+export const progresoMensajes = {
+  resumen: (nombre: string, xp: number, estrellas: number) =>
+    `${nombre} · ${xp} XP · ★ ${estrellas}`,
+  perfilCreado: (nombre: string) => `Perfil «${nombre}» creado y activado.`,
+  perfilCambiado: (nombre: string) => `Perfil activo: ${nombre}.`,
+  progresoExportado: 'Respaldo JSON descargado correctamente.',
+  progresoImportado: (cantidad: number) => `Respaldo importado (${cantidad} perfiles).`,
+};
 export const investigacionMensajes = {
   estadoActiva: (codigo: string, consentimiento: string) =>
     `Activa · ${codigo} (${consentimiento})`,
@@ -125,4 +133,9 @@ export const mapa = {
   modoGuia: 'Avatar guía · Reproduce la referencia seleccionada',
   modoEspejo: 'Reflejo en vivo · Sigue tus movimientos',
   velocidad: (speed: number) => 'Velocidad ' + speed.toLocaleString('es-EC') + '×',
+  unidadBloqueada: (prev: number, completadas: number, requeridas: number) =>
+    `Unidad bloqueada: logra al menos 2 estrellas en ${completadas}/${requeridas} señas de la Unidad ${prev}.`,
+  etiquetaBloqueada: (level: string, glosa: string) =>
+    `Nivel ${level}, ${glosa}, bloqueado hasta completar la unidad anterior`,
+  estrellas: (cantidad: number) => '★'.repeat(cantidad) + '☆'.repeat(3 - cantidad),
 };

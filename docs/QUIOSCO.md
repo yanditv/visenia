@@ -37,4 +37,6 @@ La versión anterior compartía entre visitantes el historial asociado a la clav
 
 Para consultar datos históricos en un entorno controlado, usa `app.legacy:app` en un servicio independiente, en una red interna con control de acceso, las credenciales del almacenamiento original y las claves de navegador correspondientes. El perfil opcional `legacy` de Docker Compose permite arrancar PostgreSQL para trabajos internos. El proxy público apunta a la API sin persistencia. El [laboratorio de investigación](LABORATORIO.md) se sirve desde esa misma API interna y nunca desde la pública: la composición base no lo publica y `deploy/docker-compose.lab.yml` lo añade para instalaciones internas.
 
+Los perfiles persistentes con estrellas y desbloqueo existen solo en una compilación personal (`VITE_VISENA_PERFILES=1`), nunca en la del quiosco: [Perfiles y progreso](PERFILES.md).
+
 Para editar referencias, compila una instalación interna aparte con `VITE_VISENA_AUTHORING=1`. Esa opción muestra las herramientas de cámara, grabación y exportación de referencia en el navegador. El archivo descargado por un especialista debe tratarse según el procedimiento de la institución.

@@ -1,5 +1,12 @@
 import type { Nivel } from './catalogo-service';
+import type { EstadoDesbloqueoUnidad } from '../progreso/progreso-service';
 import { mapa, themes } from '../../i18n/es-EC/mensajes';
+
+/** Estrellas y desbloqueo por unidad de un perfil persistente; ausente en el quiosco público. */
+export interface ProgresoPersistente {
+  estrellasPorSena: (id: string) => 0 | 1 | 2 | 3;
+  desbloqueo: EstadoDesbloqueoUnidad;
+}
 
 export function renderLevelMap(
   document: Document,
@@ -9,7 +16,8 @@ export function renderLevelMap(
   onStart: (referenceId: string) => void | Promise<void>,
   selectedReferenceId?: string,
   mejoresNotas: ReadonlyMap<string, number | undefined> = new Map(),
-  conservarSeleccion = false
+  conservarSeleccion = false,
+  persistente?: ProgresoPersistente
 ): void {
   const view = document.getElementById('map-view')!;
   const path = document.getElementById('level-path')!;
@@ -18,6 +26,7 @@ export function renderLevelMap(
   const description = document.getElementById('level-description')!;
   const start = document.getElementById('btn-start-level') as HTMLButtonElement;
   const [name, subtitle, icon] = themes[unit - 1];
+  const bloqueada = Boolean(persistente && !persistente.desbloqueo.desbloqueada);
   const mismaUnidad = conservarSeleccion && view.dataset.unit === String(unit);
   const seleccionAbierta = mismaUnidad && view.dataset.selection === 'true';
   const referenciaAnterior = mismaUnidad ? view.dataset.reference : undefined;
@@ -30,9 +39,16 @@ export function renderLevelMap(
   const symbol = document.createElement('span');
   symbol.dataset.lucide = icon;
   document.getElementById('map-icon')!.replaceChildren(symbol);
-  document.getElementById('map-availability')!.textContent = mapa.disponibles(references.length);
+  document.getElementById('map-availability')!.textContent =
+    persistente && bloqueada
+      ? mapa.unidadBloqueada(
+          persistente.desbloqueo.unidadPrevia ?? Math.max(1, unit - 1),
+          persistente.desbloqueo.completadas,
+          persistente.desbloqueo.requeridas
+        )
+      : mapa.disponibles(references.length);
   path.replaceChildren();
-  start.disabled = references.length === 0;
+  start.disabled = references.length === 0 || bloqueada;
   start.hidden = references.length === 0;
   detail.textContent = mapa.sinNiveles;
   description.textContent = mapa.proximamenteDescripcion;
@@ -47,7 +63,7 @@ export function renderLevelMap(
         : isDemo(reference)
           ? mapa.demostracion
           : mapa.observa;
-    start.disabled = false;
+    start.disabled = bloqueada;
     start.onclick = () => onStart(reference.id);
     for (const node of path.querySelectorAll<HTMLButtonElement>('.level-node')) {
       node.setAttribute('aria-pressed', String(node.dataset.reference === reference.id));
@@ -64,9 +80,14 @@ export function renderLevelMap(
     node.className = 'level-node';
     const levelNumber = String(index + 1).padStart(2, '0');
     node.textContent = reference ? levelNumber : '—';
-    node.disabled = !reference;
+    node.disabled = !reference || bloqueada;
     node.dataset.reference = reference?.id ?? '';
-    node.setAttribute('aria-label', mapa.etiqueta(levelNumber, reference?.glosa));
+    node.setAttribute(
+      'aria-label',
+      reference && bloqueada
+        ? mapa.etiquetaBloqueada(levelNumber, reference.glosa)
+        : mapa.etiqueta(levelNumber, reference?.glosa)
+    );
     const label = document.createElement('span');
     label.className = 'level-name';
     label.textContent = reference?.glosa ?? mapa.proximamente;
@@ -84,7 +105,7 @@ export function renderLevelMap(
       );
     }
     item.dataset.available = String(Boolean(reference));
-    state.textContent =
+    const estado =
       nota !== undefined
         ? `Mejor ${nota.toLocaleString('es-EC')}/100`
         : practicada
@@ -92,6 +113,17 @@ export function renderLevelMap(
           : reference
             ? mapa.disponible
             : mapa.inhabilitado;
+    const estrellas =
+      reference && !bloqueada ? (persistente?.estrellasPorSena(reference.id) ?? 0) : 0;
+    state.textContent =
+      reference && bloqueada
+        ? mapa.inhabilitado
+        : estrellas > 0
+          ? practicada
+            ? `${mapa.estrellas(estrellas)} · ${estado}`
+            : mapa.estrellas(estrellas)
+          : estado;
+    if (estrellas > 0) node.dataset.estrellas = String(estrellas);
     node.addEventListener('click', () => {
       view.dataset.selection = 'true';
       select(reference, index);

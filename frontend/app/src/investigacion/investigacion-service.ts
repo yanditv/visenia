@@ -3,11 +3,7 @@ import type {
   FrameCaptura,
   Parametro,
 } from '../../../../contracts/typescript/visena-lsec.types';
-
-export interface StorageLike {
-  getItem(key: string): string | null;
-  setItem(key: string, value: string): void;
-}
+import type { StorageLike } from '../progreso/progreso-service';
 
 export const DEFAULT_LAB_PIN = '2026';
 const QUEUE_KEY = 'visenia:investigacion-cola-v1';
