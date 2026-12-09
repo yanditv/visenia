@@ -42,6 +42,7 @@ type Guia = Pick<
 > & {
   metadatos_grabacion: { fps: number };
   permite_alternancia_manual?: boolean;
+  rostro_requerido?: boolean | null;
   parametros_fonologicos?: ReferenciaSenaData['parametros_fonologicos'];
 };
 
@@ -265,6 +266,13 @@ export class CatalogoPlayerService {
     return guia?.mano_dominante;
   }
 
+  /** `false` si la seña seleccionada no exige rasgos no manuales (el rostro puede inferirse a menor tasa). */
+  public rostroRequerido(): boolean | undefined {
+    const guia = this.selectedSena;
+    if (!guia) return undefined;
+    return guia.rostro_requerido ?? guia.parametros_fonologicos?.prosoponema_no_manual?.requerido;
+  }
+
   public getNivel() {
     return this.nivel;
   }
@@ -281,6 +289,7 @@ export class CatalogoPlayerService {
       glosa: nivel.glosa,
       mano_dominante: plantilla.mano_dominante,
       permite_alternancia_manual: plantilla.permite_alternancia_manual,
+      rostro_requerido: plantilla.rostro_requerido,
       frames: frames.map((f) => ({ ...f, image_aspect: f.image_aspect ?? ancho / alto })),
       segmentacion: segmentacion ?? { frame_inicio_sena: 0, frame_fin_sena: last },
       metadatos_grabacion: {

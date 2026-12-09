@@ -145,6 +145,12 @@ exports.boot = (options = {}) => {
     isRunning() {
       return running;
     }
+    async listDevices() {
+      return [];
+    }
+    getActiveDeviceLabel() {
+      return running ? 'Cámara de prueba' : 'Inactiva';
+    }
   }
   class Vision {
     async preload() {}
@@ -157,6 +163,7 @@ exports.boot = (options = {}) => {
       return ready;
     }
     resetTracking() {}
+    setFaceInterval() {}
     detect() {
       counts.detections++;
       if (options.detect) return options.detect();

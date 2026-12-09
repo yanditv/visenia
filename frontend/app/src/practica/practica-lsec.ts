@@ -1,13 +1,16 @@
 import { clienteLsec, frameLsec } from '../../../../contracts/typescript/cliente-lsec';
+import { evaluarLocal } from '../../../../contracts/typescript/motor-lsec';
 import type {
   FrameCaptura,
   IdReferencia,
   Intento,
+  PlantillaLsec,
   Similitud,
   Zona,
 } from '../../../../contracts/typescript/visena-lsec.types';
 import type { VistaResultado } from './resultado';
-import type { HolisticFrameLandmarks } from '../render/skeleton-renderer';
+import { construirResumenSemaforo } from './semaforo';
+import { soloDeteccionesReales, type HolisticFrameLandmarks } from '../render/skeleton-renderer';
 import type { CapturaEvaluada } from '../investigacion/laboratorio-panel';
 
 type EstadoVivo =
@@ -24,7 +27,11 @@ type EstadoVivo =
 const ventanaMs = 2400;
 const pasoMs = 500;
 const duracionTomaMs = 6000;
-type Captura = { intento: Intento; objetivo?: IdReferencia };
+type Captura = {
+  intento: Intento;
+  objetivo?: IdReferencia;
+  plantilla?: Promise<PlantillaLsec | undefined>;
+};
 const erroresDeToma = new Map([
   [404, 'La referencia ya no está disponible. Elige otra seña para practicar.'],
   [413, 'La toma supera el tamaño permitido. Graba una toma más corta.'],
@@ -41,6 +48,7 @@ export class PracticaLsec {
     alto: number;
     objetivo?: IdReferencia;
     mano_practica?: 'izquierda' | 'derecha';
+    plantilla?: Promise<PlantillaLsec | undefined>;
   };
   private pendiente?: AbortController;
   private reintento?: Captura;
@@ -50,6 +58,8 @@ export class PracticaLsec {
   private inicioVentana = 0;
   private fase?: EstadoVivo;
   private sugerenciaAnterior?: string;
+  /** Duración del último veredicto (RF-39); `null` si aún no hubo ninguno. */
+  ultimaLatenciaMs: number | null = null;
 
   constructor(
     private boton: HTMLButtonElement,
@@ -83,6 +93,33 @@ export class PracticaLsec {
     for (const zona of nota.zonas_resaltar) this.colores.set(zona, '#f59e0b');
     if (this.vista) return `Similitud con ${nota.glosa}.`;
     return `Similitud con ${nota.glosa}: ${nota.puntaje}/100. ${nota.mensaje_feedback}`.trim();
+  }
+
+  /**
+   * Plantilla publicada de la referencia, guardada en Cache Storage mientras hay red para poder
+   * evaluar en este dispositivo si la conexión falla durante la toma.
+   */
+  private async cargarPlantilla(id: IdReferencia): Promise<PlantillaLsec | undefined> {
+    const url = '/api/v1/lsec/plantillas/' + encodeURIComponent(id);
+    const cache =
+      typeof caches === 'undefined'
+        ? undefined
+        : await caches.open('lsec-motor-publicado-v1').catch(() => undefined);
+    try {
+      const plantilla = await this.api.plantilla(id, AbortSignal.timeout(4000));
+      if (plantilla.estado !== 'publicada') {
+        await cache?.delete(url);
+        return;
+      }
+      await cache?.put(url, Response.json(plantilla)).catch(() => undefined);
+      return plantilla;
+    } catch (error) {
+      if (error instanceof Error && 'status' in error) {
+        if (error.status === 404) await cache?.delete(url);
+        return;
+      }
+      return (await cache?.match(url))?.json() as Promise<PlantillaLsec> | undefined;
+    }
   }
 
   cancelar() {
@@ -128,6 +165,7 @@ export class PracticaLsec {
       alto,
       objetivo,
       mano_practica,
+      plantilla: objetivo ? this.cargarPlantilla(objetivo).catch(() => undefined) : undefined,
     };
     this.indicar('espera', 'Coloca las manos dentro del encuadre.');
     this.vista?.limpiar('recording');
@@ -157,7 +195,7 @@ export class PracticaLsec {
     ) {
       // El motor usa los coeficientes faciales, además de pose y manos.
       const frame = frameLsec(
-        { ...landmarks, face: undefined, poseWorld: undefined },
+        { ...soloDeteccionesReales(landmarks), face: undefined, poseWorld: undefined },
         toma.frames.length,
         ms
       );
@@ -272,6 +310,7 @@ export class PracticaLsec {
     }
     return this.comparar({
       objetivo: toma.objetivo,
+      plantilla: toma.plantilla,
       intento: {
         schema_version: '1.1.0',
         modo: 'kiosco',
@@ -285,6 +324,7 @@ export class PracticaLsec {
 
   private async comparar(captura: Captura) {
     const control = new AbortController();
+    const inicioEvaluacion = performance.now();
     this.pendiente = control;
     this.reintento = captura;
     this.boton.disabled = true;
@@ -295,9 +335,22 @@ export class PracticaLsec {
     try {
       const signal = AbortSignal.any([control.signal, AbortSignal.timeout(20000)]);
       const { objetivo, intento } = captura;
-      const r = objetivo
-        ? await this.api.evaluar({ ...intento, id_referencia: objetivo }, signal, true)
-        : await this.api.reconocer(intento, signal, true);
+      let sinRed = false;
+      let r;
+      try {
+        r = objetivo
+          ? await this.api.evaluar({ ...intento, id_referencia: objetivo }, signal, true)
+          : await this.api.reconocer(intento, signal, true);
+      } catch (error) {
+        // Sin conexión (no una respuesta HTTP), la seña con objetivo se evalúa en este dispositivo.
+        const plantilla =
+          objetivo && !(error instanceof Error && 'status' in error) && !control.signal.aborted
+            ? await captura.plantilla
+            : undefined;
+        if (!plantilla) throw error;
+        r = evaluarLocal(plantilla, intento);
+        sinRed = true;
+      }
       if (control.signal.aborted) return;
       this.reintento = undefined;
       let texto =
@@ -311,17 +364,37 @@ export class PracticaLsec {
               this.colores.set(zona, '#f59e0b');
           }
         }
+        // Si no aprueba, se consulta (180 ms como máximo) qué seña se parece más a la toma.
+        let confusionGlosa: string | undefined;
+        if (!resultado.veredicto_aprobado && !sinRed) {
+          const rec = await this.api
+            .reconocer(intento, AbortSignal.any([control.signal, AbortSignal.timeout(180)]), false)
+            .catch(() => undefined);
+          const top = rec?.candidatas?.[0];
+          if (top && top.id_referencia !== objetivo) confusionGlosa = top.glosa;
+        }
+        if (control.signal.aborted) return;
+        const resumen = construirResumenSemaforo(resultado, confusionGlosa);
+        const principal = resumen.parametroPrincipal
+          ? resultado.parametros_evaluados[resumen.parametroPrincipal].mensaje_feedback
+          : undefined;
         const consejos = Object.values(resultado.parametros_evaluados)
-          .filter((p) => p.estado !== 'verde')
+          .filter((p) => p.estado !== 'verde' && p.mensaje_feedback !== principal)
           .map((p) => p.mensaje_feedback);
         texto = [
           `Puntaje: ${resultado.puntaje_global}/100. ${resultado.estrellas}/3 estrellas. ${resultado.veredicto_aprobado ? 'Aprobado.' : 'Sigue practicando.'}`,
+          resumen.mensajePrincipal,
           ...consejos,
         ].join(' ');
       } else if (r.similitud) texto = this.mostrarSimilitud(r.similitud);
       if ('candidatas' in r && r.candidatas.length) {
         texto = `Sugerencia experimental: ${r.candidatas[0].glosa}. ` + texto;
       }
+      if (r.estado === 'sin_calibracion' && !r.similitud && !('ejecucion' in r && r.ejecucion))
+        texto =
+          'Esta seña aún no tiene calibración para dar un veredicto. Puedes practicarla con la guía.';
+      if (sinRed && r.estado !== 'sin_calibracion')
+        texto += ' Evaluado en este dispositivo, sin conexión.';
       if (r.estado === 'sin_referencias')
         texto = 'No hay plantillas disponibles para reconocer esta toma.';
       if (r.estado === 'sin_coincidencia')
@@ -348,6 +421,7 @@ export class PracticaLsec {
         texto
       );
       this.salida.textContent = texto;
+      this.ultimaLatenciaMs = performance.now() - inicioEvaluacion;
       const id = objetivo;
       const nota = 'ejecucion' in r ? r.ejecucion?.resultado.puntaje_global : undefined;
       const premio =

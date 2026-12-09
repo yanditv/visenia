@@ -66,6 +66,10 @@
           <span id="tracking-performance"></span>
           <span id="tracking-match" role="status"></span>
         </div>
+        <details id="diagnostico-panel" class="diagnostico-panel">
+          <summary>{{diagnostico_tecnico}}</summary>
+          <div id="diagnostico-contenido" class="diagnostico-contenido"></div>
+        </details>
         <div class="avatar-player-bar">
           <button id="btn-player-play" class="btn btn-player-play">{{reproducir}}</button>
           <button
@@ -110,6 +114,10 @@
             class="select-sena"
             title="{{elige_avatar_por_cultura}}"
           ></select>
+        </div>
+        <div class="sena-selector-group camera-selector-group">
+          <label for="select-camera">{{seleccionar_camara}}</label>
+          <select id="select-camera" class="select-sena"></select>
         </div>
         <p class="field-help" id="practice-camera-help">
           Mira la guía. Cuando estés listo, activa la cámara y pon tus manos y hombros dentro del

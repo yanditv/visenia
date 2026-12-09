@@ -178,5 +178,7 @@
   "exportar_progreso": "Exportar respaldo JSON",
   "importar_progreso": "Importar respaldo JSON",
   "avatar_cultural": "Avatar",
-  "elige_avatar_por_cultura": "Elige el avatar según la cultura"
+  "elige_avatar_por_cultura": "Elige el avatar según la cultura",
+  "seleccionar_camara": "Cámara",
+  "diagnostico_tecnico": "Diagnóstico técnico"
 }

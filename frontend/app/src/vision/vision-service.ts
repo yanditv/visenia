@@ -15,19 +15,40 @@ import {
 } from '@mediapipe/tasks-vision';
 import { HolisticFrameLandmarks, LandmarkPoint } from '../render/skeleton-renderer';
 
-// Índices clave del contorno facial (cejas, ojos, labios, contorno) para renderizado ligero
-const KEY_FACE_LANDMARK_INDICES = [
-  // Labios
-  61, 146, 91, 181, 84, 17, 314, 405, 321, 375, 291, 308,
-  // Ceja izquierda
-  70, 63, 105, 66, 107,
-  // Ceja derecha
-  336, 296, 334, 293, 300,
-  // Ojo izquierdo y derecho
-  33, 133, 159, 145, 362, 263, 386, 374,
-  // Nariz y barbilla
-  1, 2, 98, 327, 152,
+// Índices clave del contorno facial (labios, párpados, iris, cejas, nariz/mejillas/mentón)
+export const KEY_FACE_LANDMARK_INDICES = [
+  // Labios exterior (20)
+  61, 185, 40, 39, 37, 0, 267, 269, 270, 409, 291, 375, 321, 405, 314, 17, 84, 181, 91, 146,
+  // Labios interior / apertura bucal (20)
+  78, 191, 80, 81, 82, 13, 312, 311, 310, 415, 308, 324, 318, 402, 317, 14, 87, 178, 88, 95,
+  // Ojo izquierdo (16)
+  33, 7, 163, 144, 145, 153, 154, 155, 133, 173, 157, 158, 159, 160, 161, 246,
+  // Ojo derecho (16)
+  362, 382, 381, 380, 374, 373, 390, 249, 263, 466, 388, 387, 386, 385, 384, 398,
+  // Iris y pupilas izquierdo/derecho (10)
+  468, 469, 470, 471, 472, 473, 474, 475, 476, 477,
+  // Cejas izquierda y derecha (16)
+  70, 63, 105, 66, 107, 55, 65, 52, 336, 296, 334, 293, 300, 285, 295, 282,
+  // Nariz, mejillas y mentón (8)
+  1, 2, 98, 327, 205, 425, 152, 199,
 ];
+
+/** Tiempo máximo que una mano perdida se conserva proyectada sobre la muñeca de Pose. */
+export const HAND_RETENTION_MS = 250;
+/** Ventana de gracia antes de invalidar un encuadre ya establecido. */
+export const FRAMING_GRACE_MS = 200;
+/** Hueco entre cuadros a partir del cual se considera que la cámara se congeló. */
+export const TRACKING_GAP_MS = 350;
+const FRAMING_LOCK_MS = 1000;
+/** Intervalo de FaceLandmarker cuando la seña no exige prosoponema (~10 Hz en lugar de cada cuadro). */
+export const FACE_INTERVAL_SIN_PROSOPONEMA_MS = 100;
+
+interface ManoRetenida {
+  points: LandmarkPoint[];
+  world?: LandmarkPoint[];
+  at: number;
+  wrist?: LandmarkPoint;
+}
 
 export class VisionService {
   private poseLandmarker: PoseLandmarker | null = null;
@@ -44,6 +65,14 @@ export class VisionService {
   private sampledAt = -Infinity;
   private dark = false;
   private lastFaceAt = -Infinity;
+  private framingLostAt: number | null = null;
+  private lastRealHands: { left?: ManoRetenida; right?: ManoRetenida } = {};
+  private faceIntervalMs = 0;
+  private lastFace: {
+    face: LandmarkPoint[];
+    blendshapes?: Record<string, number>;
+    at: number;
+  } | null = null;
 
   private lowLight(video: HTMLVideoElement | ImageBitmap | VideoFrame, timestamp: number) {
     if (timestamp - this.sampledAt < 500) return this.dark;
@@ -210,7 +239,8 @@ export class VisionService {
       this.resetTracking();
       return { landmarks: {}, encuadreValido: false };
     }
-    if (this.lastTimestamp !== null && timestamp - this.lastTimestamp > 250) this.resetTracking();
+    if (this.lastTimestamp !== null && timestamp - this.lastTimestamp > TRACKING_GAP_MS)
+      this.resetTracking();
     this.lastTimestamp = timestamp;
 
     const width =
@@ -260,6 +290,12 @@ export class VisionService {
           points: points.map((p) => ({ x: p.x, y: p.y, z: p.z, visibility: 1 })),
           category: handResult.handedness[index]?.[0]?.categoryName,
           score: handResult.handedness[index]?.[0]?.score ?? 0,
+          worldPoints: handResult.worldLandmarks?.[index]?.map((p) => ({
+            x: p.x,
+            y: p.y,
+            z: p.z,
+            visibility: 1,
+          })),
         }));
         const aspect = result.imageAspect ?? 1;
         const cost = (hand: (typeof hands)[number], side: 'left' | 'right') => {
@@ -273,26 +309,45 @@ export class VisionService {
           const expected = side === 'left' ? 'Right' : 'Left';
           return hand.category === expected ? 1 - hand.score : 1 + hand.score;
         };
+        const assignHand = (side: 'leftHand' | 'rightHand', hand: (typeof hands)[number]) => {
+          result[side] = hand.points;
+          if (hand.worldPoints?.length === 21) {
+            result[side === 'leftHand' ? 'leftHandWorld' : 'rightHandWorld'] = hand.worldPoints;
+          }
+        };
         if (hands.length >= 2) {
           const direct = cost(hands[0], 'left') + cost(hands[1], 'right');
           const crossed = cost(hands[0], 'right') + cost(hands[1], 'left');
-          result.leftHand = hands[direct <= crossed ? 0 : 1].points;
-          result.rightHand = hands[direct <= crossed ? 1 : 0].points;
+          assignHand('leftHand', hands[direct <= crossed ? 0 : 1]);
+          assignHand('rightHand', hands[direct <= crossed ? 1 : 0]);
         } else if (hands.length === 1) {
-          if (cost(hands[0], 'left') <= cost(hands[0], 'right')) result.leftHand = hands[0].points;
-          else result.rightHand = hands[0].points;
+          if (cost(hands[0], 'left') <= cost(hands[0], 'right')) assignHand('leftHand', hands[0]);
+          else assignHand('rightHand', hands[0]);
         }
         this.previousHands = { left: result.leftHand?.[0], right: result.rightHand?.[0] };
       }
     }
 
-    // 3. Inferencia de Rostro y Blendshapes (Prosoponema)
-    // Keep all facial evidence on signing frames. During hand search a lower
-    // cadence is sufficient to guide framing, without repeating coefficients.
-    if (
+    // 2b. Retención corta: 1-5 cuadros perdidos por HandLandmarker no borran la mano.
+    this.retenerManos(result, timestamp);
+
+    // 3. Inferencia de Rostro y Blendshapes (Prosoponema). Si la seña no lo requiere, el rostro
+    // se infiere a menor tasa y entre inferencias se reutiliza marcado como `retainedFace`.
+    // Durante la búsqueda de manos basta una cadencia menor para guiar el encuadre.
+    const reutilizarRostro =
+      this.faceIntervalMs > 0 &&
+      this.lastFace !== null &&
+      timestamp - this.lastFace.at >= 0 &&
+      timestamp - this.lastFace.at < this.faceIntervalMs;
+    if (reutilizarRostro && this.lastFace) {
+      result.face = this.lastFace.face;
+      if (this.lastFace.blendshapes) result.blendshapes = this.lastFace.blendshapes;
+      result.retainedFace = true;
+    } else if (
       this.faceLandmarker &&
       (result.leftHand || result.rightHand || timestamp - this.lastFaceAt >= 180)
     ) {
+      this.lastFace = null;
       this.lastFaceAt = timestamp;
       const faceResult = this.faceLandmarker.detectForVideo(video, timestamp);
       if (faceResult.faceLandmarks?.[0]?.length) {
@@ -314,6 +369,7 @@ export class VisionService {
           });
           result.blendshapes = blendshapesObj;
         }
+        this.lastFace = { face: result.face, blendshapes: result.blendshapes, at: timestamp };
       }
     }
 
@@ -326,8 +382,9 @@ export class VisionService {
       p.y < 1 - margenY;
     const completa = (puntos?: LandmarkPoint[]) =>
       puntos?.length === 21 && dentro(puntos[0]) && puntos.every((p) => dentro(p, 0));
-    const izquierda = completa(result.leftHand);
-    const derecha = completa(result.rightHand);
+    // El encuadre se juzga solo con manos reales; la gracia absorbe la oclusión breve.
+    const izquierda = completa(result.retainedHands?.left ? undefined : result.leftHand);
+    const derecha = completa(result.retainedHands?.right ? undefined : result.rightHand);
     let indicacion;
     const shoulders = result.pose?.slice(11, 13);
     const shoulderSpan =
@@ -359,14 +416,93 @@ export class VisionService {
     else if ((manos === 'ambas' || manos === 'derecha') && !derecha)
       indicacion = 'Coloca toda la mano derecha dentro de la imagen.';
 
-    if (indicacion) this.framingSince = null;
-    else this.framingSince ??= timestamp;
+    // Histéresis: una mano que desaparece un instante (oclusión o pérdida del detector) no
+    // reinicia la espera hasta pasar FRAMING_GRACE_MS. Una mano recortada o un requisito que
+    // cambia reinician de inmediato.
+    const requeridas: Array<'left' | 'right'> =
+      manos === 'ambas' ? ['left', 'right'] : manos === 'izquierda' ? ['left'] : ['right'];
+    const faltantes =
+      manos === 'cualquiera'
+        ? izquierda || derecha
+          ? []
+          : (['left', 'right'] as const)
+        : requeridas.filter((side) => !(side === 'left' ? izquierda : derecha));
+    const ausenteReciente = (side: 'left' | 'right') => {
+      if (result[side === 'left' ? 'leftHand' : 'rightHand'] && !result.retainedHands?.[side])
+        return false;
+      const last = this.lastRealHands[side];
+      return !!last && timestamp - last.at <= FRAMING_GRACE_MS;
+    };
+    const soloAusencia = !!indicacion && faltantes.every(ausenteReciente);
+    if (!indicacion) {
+      this.framingLostAt = null;
+      this.framingSince ??= timestamp;
+    } else if (this.framingSince !== null) {
+      if (soloAusencia) {
+        this.framingLostAt ??= timestamp;
+        if (timestamp - this.framingLostAt > FRAMING_GRACE_MS) {
+          this.framingSince = null;
+          this.framingLostAt = null;
+        }
+      } else {
+        this.framingSince = null;
+        this.framingLostAt = null;
+      }
+    }
     if (!result.leftHand && !result.rightHand) this.previousHands = {};
     return {
       landmarks: result,
-      encuadreValido: this.framingSince !== null && timestamp - this.framingSince >= 1000,
+      encuadreValido:
+        this.framingSince !== null && timestamp - this.framingSince >= FRAMING_LOCK_MS,
       indicacion: indicacion ?? 'Mantén el encuadre un segundo.',
     };
+  }
+
+  /**
+   * Conserva hasta HAND_RETENTION_MS la última mano real cuando el detector la pierde,
+   * desplazándola con la muñeca de Pose. Las manos proyectadas se marcan en `retainedHands`
+   * para que la evaluación y la anotación las descarten.
+   */
+  private retenerManos(result: HolisticFrameLandmarks, timestamp: number): void {
+    for (const side of ['left', 'right'] as const) {
+      const key = side === 'left' ? 'leftHand' : 'rightHand';
+      const worldKey = side === 'left' ? 'leftHandWorld' : 'rightHandWorld';
+      const wristNow = result.pose?.[side === 'left' ? 15 : 16];
+      const wristVisible = wristNow && (wristNow.visibility ?? 1) > 0.25 ? wristNow : undefined;
+      if (result[key]?.length === 21) {
+        this.lastRealHands[side] = {
+          points: result[key]!,
+          world: result[worldKey],
+          at: timestamp,
+          wrist: wristVisible,
+        };
+        continue;
+      }
+      const last = this.lastRealHands[side];
+      if (!last) continue;
+      const age = timestamp - last.at;
+      const fueraDeCuadro =
+        !!wristVisible &&
+        (wristVisible.x < 0 || wristVisible.x > 1 || wristVisible.y < 0 || wristVisible.y > 1);
+      if (age < 0 || age > HAND_RETENTION_MS || fueraDeCuadro) {
+        delete this.lastRealHands[side];
+        continue;
+      }
+      const dx = last.wrist && wristVisible ? wristVisible.x - last.wrist.x : 0;
+      const dy = last.wrist && wristVisible ? wristVisible.y - last.wrist.y : 0;
+      result[key] = last.points.map((p) => ({ ...p, x: p.x + dx, y: p.y + dy }));
+      if (last.world) result[worldKey] = last.world;
+      result.retainedHands = { ...result.retainedHands, [side]: true };
+    }
+  }
+
+  /**
+   * Ajusta cada cuántos ms se ejecuta FaceLandmarker (0 = en cada cuadro). Se usa
+   * FACE_INTERVAL_SIN_PROSOPONEMA_MS cuando la seña practicada no exige rasgos no manuales.
+   */
+  public setFaceInterval(ms: number): void {
+    this.faceIntervalMs = Number.isFinite(ms) && ms > 0 ? ms : 0;
+    if (this.faceIntervalMs === 0) this.lastFace = null;
   }
 
   public getReadyStatus(): boolean {
@@ -376,6 +512,9 @@ export class VisionService {
   public resetTracking(): void {
     this.framingSince = null;
     this.lastFaceAt = -Infinity;
+    this.framingLostAt = null;
+    this.lastRealHands = {};
+    this.lastFace = null;
     this.sampledAt = -Infinity;
     this.dark = false;
     this.lastTimestamp = null;

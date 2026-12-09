@@ -150,25 +150,27 @@ test('la cuenta precede al espejo y a la captura; volver a la guía libera la c�
   await app.element('probar-sena').click();
   const countdown = app.element('practice-countdown');
   for (const [ms, texto] of [
-    [0, '3'],
-    [1000, '2'],
-    [2000, '1'],
+    [0, '5'],
+    [1000, '4'],
+    [2000, '3'],
+    [3000, '2'],
+    [4000, '1'],
   ]) {
     app.frame((ahora = ms));
     assert.equal(countdown.textContent, texto);
     assert.equal(app.counts.detections, 1); // Preparación del detector, previa a la toma.
   }
-  app.frame((ahora = 3000));
+  app.frame((ahora = 5000));
   await flush();
-  app.frame((ahora = 3020));
+  app.frame((ahora = 5020));
   assert.equal(countdown.hidden, true);
   assert.equal(app.element('avatar-source').textContent, 'Avatar espejo');
   assert.equal(app.element('probar-sena').textContent, 'Terminar toma');
   assert.equal(app.poses.at(-1), landmarks);
-  app.frame((ahora = 3500));
+  app.frame((ahora = 5500));
   assert.deepEqual(app.poses.at(-1), {});
   assert.equal(app.counts.detections, 2);
-  app.frame((ahora = 9000));
+  app.frame((ahora = 11000));
   assert.equal(app.running(), false);
   assert.equal(app.element('avatar-source').textContent, 'Avatar guía');
   assert.match(app.element('resultado-lsec').textContent, /más cuadros/);
@@ -182,7 +184,7 @@ test('salir durante la cuenta impide iniciar una captura al reingresar', async (
   assert.equal(app.element('practice-view').dataset.fase, 'cuenta');
   app.element('btn-volver-tematicas').click();
   await app.card(12).click();
-  app.frame(performance.now() + 4000);
+  app.frame(performance.now() + 6000);
   assert.equal(app.running(), false);
   assert.equal(app.counts.detections, 1);
   assert.equal(app.element('practice-view').dataset.fase, 'guia');
@@ -199,13 +201,13 @@ test('un fallo de inferencia conserva la guía y permite iniciar otra cuenta', a
   await flush();
   await app.card(1).click();
   await app.element('probar-sena').click();
-  app.frame(performance.now() + 3050);
+  app.frame(performance.now() + 5050);
   assert.equal(app.raf.size, 1);
   assert.match(app.element('load-vision').textContent, /GPU perdido/);
   assert.equal(app.running(), false);
   failing = false;
   await app.element('probar-sena').click();
-  app.frame(performance.now() + 3050);
+  app.frame(performance.now() + 5050);
   assert.equal(app.counts.detections, 3);
   assert.equal(app.element('practice-view').dataset.fase, 'espejo');
 });
@@ -268,7 +270,7 @@ test('un cuadro del detector que llega después de cancelar no mueve el avatar g
   await flush();
   await app.card(1).click();
   await app.element('probar-sena').click();
-  app.frame(performance.now() + 3050);
+  app.frame(performance.now() + 5050);
   app.element('cancelar-preparacion').click();
   const latePose = { pose: [{ x: 0.1, y: 0.2, z: 0 }] };
   late.resolve({ landmarks: latePose, encuadreValido: true });

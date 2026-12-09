@@ -406,3 +406,34 @@
   font-weight: 600;
   line-height: 1.4;
 }
+
+.diagnostico-panel {
+  margin-top: 0.75rem;
+  border-top: 1px solid var(--vs-line);
+  padding-top: 0.5rem;
+}
+
+.diagnostico-panel summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: var(--vs-label);
+}
+
+.diagnostico-grid {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.35rem 0.75rem;
+  margin-top: 0.5rem;
+  font-size: var(--vs-label);
+}
+
+.diagnostico-grid dt {
+  color: var(--vs-muted);
+  font-weight: 600;
+}
+
+.diagnostico-grid dd {
+  margin: 0;
+  font-family: monospace;
+  overflow-wrap: anywhere;
+}

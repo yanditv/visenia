@@ -1,4 +1,10 @@
-import { avatarCulturalMensajes, mapa, mensajes, themes } from '../i18n/es-EC/mensajes';
+import {
+  avatarCulturalMensajes,
+  camaraMensajes,
+  mapa,
+  mensajes,
+  themes,
+} from '../i18n/es-EC/mensajes';
 import { renderLevelMap } from './catalogo/mapa';
 import { renderThemes } from './catalogo/tematicas';
 import { CameraService } from './camera/camera-service';
@@ -25,6 +31,7 @@ import { instalarQuiosco } from './interfaz/quiosco';
 import { crearReto } from './reto/reto';
 import { VistaResultado } from './practica/resultado';
 import { PracticaLsec } from './practica/practica-lsec';
+import { renderDiagnostico } from './practica/diagnostico';
 import type { IdReferencia } from '../../../contracts/typescript/visena-lsec.types';
 import { CatalogoPlayerService } from './catalogo/catalogo-service';
 
@@ -71,6 +78,11 @@ const captureProgress = document.getElementById('capture-progress')!;
 const cancelPreparation = document.getElementById('cancelar-preparacion') as HTMLButtonElement;
 const player = document.querySelector<HTMLElement>('.avatar-player-bar')!;
 type Fase = 'guia' | 'preparando' | 'cuenta' | 'espejo';
+/** Cuenta regresiva antes del espejo: tiempo para ponerse en posición (RF-03). */
+const CUENTA_MS = 5000;
+const VERSION_APP = '0.1.0';
+/** Intervalo del rostro cuando la seña no necesita expresión (~10 Hz en lugar de cada cuadro). */
+const FACE_INTERVAL_SIN_PROSOPONEMA_MS = 100;
 type Actividad = 'practica' | 'reto' | 'libre';
 let fase: Fase = 'guia';
 let actividadActual: Actividad = 'practica';
@@ -83,6 +95,10 @@ const referenceStatus = document.getElementById('reference-status') as HTMLSpanE
 const trackingCanvas = document.getElementById('tracking-canvas') as HTMLCanvasElement;
 const trackingToggle = document.getElementById('toggle-tracking')!;
 const trackingPerformance = document.getElementById('tracking-performance')!;
+const selectCamera = document.getElementById('select-camera') as HTMLSelectElement;
+const diagnosticoContenido = document.getElementById('diagnostico-contenido')!;
+let selectedDeviceId: string | undefined;
+const diagnosticoPanel = document.getElementById('diagnostico-panel') as HTMLDetailsElement;
 let skeleton: SkeletonRenderer | undefined;
 trackingToggle.addEventListener('click', () => {
   trackingCanvas.hidden = !trackingCanvas.hidden;
@@ -197,7 +213,7 @@ async function iniciarPractica() {
     if (token === preparationId) falloSeguimiento(error);
     return;
   }
-  countdownEnd = performance.now() + 3000;
+  countdownEnd = performance.now() + CUENTA_MS;
   cambiarFase('cuenta');
 }
 
@@ -644,6 +660,28 @@ async function prepareVision(id: number): Promise<void> {
   }
 }
 
+async function refreshCameraDevices(): Promise<void> {
+  const devices = await cameraService.listDevices().catch(() => []);
+  const options = [camaraMensajes.predeterminada, ...devices.map((d) => d.label)].map(
+    (label, idx) => {
+      const opt = document.createElement('option');
+      opt.value = idx === 0 ? '' : devices[idx - 1].deviceId;
+      opt.textContent = label;
+      opt.selected = opt.value === (selectedDeviceId ?? '');
+      return opt;
+    }
+  );
+  selectCamera.replaceChildren(...options);
+}
+
+void refreshCameraDevices();
+selectCamera.addEventListener('change', () => {
+  selectedDeviceId = selectCamera.value || undefined;
+  // La cámara nueva se usa en la próxima práctica; la sesión en curso vuelve a la guía.
+  if (fase !== 'guia') cancelarPractica();
+  if (cameraService.isRunning()) volverGuia();
+});
+
 async function startCamera(id: number): Promise<void> {
   if (cameraLoad && cameraOwner === id && cameraOwnerRequest === cameraRequest) return;
   const request = ++cameraRequest;
@@ -658,11 +696,14 @@ async function startCamera(id: number): Promise<void> {
       visionService?.resetTracking();
       lastVideoTime = -1;
       lastDetection = { landmarks: {}, encuadreValido: false };
-      cameraLoad = cameraService.start().finally(() => {
-        cameraLoad = null;
-      });
+      cameraLoad = cameraService
+        .start({ width: 640, height: 480, fps: 30, deviceId: selectedDeviceId })
+        .finally(() => {
+          cameraLoad = null;
+        });
       await cameraLoad;
     }
+    void refreshCameraDevices();
     if (!currentSession(id) || request !== cameraRequest) {
       cameraService.stop();
       return;
@@ -974,7 +1015,7 @@ function cambiarFase(nueva: Fase) {
   muestrasInferencia = 0;
   captureProgress.textContent = '';
   countdown.hidden = fase !== 'cuenta';
-  countdown.textContent = fase === 'cuenta' ? '3' : '';
+  countdown.textContent = fase === 'cuenta' ? String(CUENTA_MS / 1000) : '';
   cancelPreparation.hidden = guia;
   selectCatalogoSena.disabled = !guia || !nivel;
   reconocimientoLibre.disabled = !guia || !nivel || catalogoService.isDemo(nivel);
@@ -1013,6 +1054,12 @@ async function detectarCuadro(timestamp: number) {
     const manos = reconocimientoLibre.checked
       ? 'cualquiera'
       : catalogoService.manoParaEncuadre(manoPreferida.value);
+    // Rostro a menor tasa solo si la seña no exige prosoponema y no se graba una referencia.
+    visionService!.setFaceInterval(
+      catalogoService.rostroRequerido() === false && !annotation.isRecording()
+        ? FACE_INTERVAL_SIN_PROSOPONEMA_MS
+        : 0
+    );
     const detection = await visionService!.detect(
       video,
       timestamp,
@@ -1043,6 +1090,19 @@ function animationLoop(timestamp: number) {
     currentFps = Math.round((frameCount * 1000) / (timestamp - lastTimestamp));
     fpsDisplay.hidden = fase !== 'espejo' && !annotation.isRecording();
     fpsDisplay.textContent = mensajes.fps(currentFps);
+    if (diagnosticoPanel.open) {
+      renderDiagnostico(diagnosticoContenido, {
+        fps: currentFps,
+        capturaMs: muestrasInferencia ? totalInferenciaMs / muestrasInferencia : 0,
+        motorMs: 0,
+        renderMs: 0,
+        veredictoMs: practicaLsec.ultimaLatenciaMs,
+        camaraActiva: cameraService.getActiveDeviceLabel(),
+        estadoSesion: fase,
+        versionApp: VERSION_APP,
+        versionCatalogo: '1.1.0',
+      });
+    }
     if (fase === 'espejo') {
       trackingPerformance.textContent = muestrasInferencia
         ? `${currentFps} FPS · ${Math.round(totalInferenciaMs / muestrasInferencia)} ms de seguimiento`
@@ -1057,7 +1117,7 @@ function animationLoop(timestamp: number) {
   if (fase === 'cuenta') {
     const segundos = Math.ceil((countdownEnd - timestamp) / 1000);
     if (segundos > 0) {
-      const cifra = String(Math.min(3, segundos));
+      const cifra = String(Math.min(CUENTA_MS / 1000, segundos));
       if (countdown.textContent !== cifra) countdown.textContent = cifra;
     } else {
       cambiarFase('espejo');

@@ -84,6 +84,9 @@ export const mensajes = {
   ) =>
     `Ubicación: ${ubicacion} • Movimiento: ${movimiento} • Forma: ${forma} • Palma: ${palma} • Expresión: ${expresion ? 'requerida' : 'neutra'}`,
 };
+export const camaraMensajes = {
+  predeterminada: 'Cámara predeterminada',
+};
 export const avatarCulturalMensajes = {
   culturas: { afroecuatoriana: 'Afroecuatoriana', kichwa: 'Kichwa' },
   generos: { hombre: 'Hombre', mujer: 'Mujer' },

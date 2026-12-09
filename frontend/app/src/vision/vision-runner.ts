@@ -129,6 +129,14 @@ export class VisionRunner {
   getReadyStatus() {
     return this.ready;
   }
+  private faceMs = 0;
+  /** Intervalo del FaceLandmarker en ms (0 = cada cuadro); viaja al worker solo si cambia. */
+  setFaceInterval(ms: number) {
+    if (ms === this.faceMs) return;
+    this.faceMs = ms;
+    this.local?.setFaceInterval(ms);
+    this.worker?.postMessage({ kind: 'face', ms });
+  }
   resetTracking() {
     this.local?.resetTracking();
     this.worker?.postMessage({ kind: 'reset' });

@@ -5,6 +5,7 @@ export type Detection = ReturnType<VisionService['detect']>;
 export type Work =
   | { kind: 'init' }
   | { kind: 'reset' }
+  | { kind: 'face'; ms: number }
   | { kind: 'frame'; image: ImageBitmap | VideoFrame; timestamp: number; manos: Manos };
 export type Reply = { id: number; detection?: Detection; error?: string };
 
@@ -12,6 +13,10 @@ const vision = new VisionService(true);
 self.onmessage = async ({ data }: MessageEvent<Work & { id: number }>) => {
   if (data.kind === 'reset') {
     vision.resetTracking();
+    return;
+  }
+  if (data.kind === 'face') {
+    vision.setFaceInterval(data.ms);
     return;
   }
   try {

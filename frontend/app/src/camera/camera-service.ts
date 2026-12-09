@@ -7,6 +7,12 @@ export interface CameraConfig {
   width: number;
   height: number;
   fps: number;
+  deviceId?: string;
+}
+
+export interface CameraDeviceInfo {
+  deviceId: string;
+  label: string;
 }
 
 export const DEFAULT_CAMERA_CONFIG: CameraConfig = {
@@ -24,6 +30,23 @@ export class CameraService {
     this.videoElement = videoElement;
   }
 
+  public async listDevices(): Promise<CameraDeviceInfo[]> {
+    if (!navigator.mediaDevices || typeof navigator.mediaDevices.enumerateDevices !== 'function')
+      return [];
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    return devices
+      .filter((device) => device.kind === 'videoinput')
+      .map((device, index) => ({
+        deviceId: device.deviceId,
+        label: device.label || `Cámara ${index + 1}`,
+      }));
+  }
+
+  public getActiveDeviceLabel(): string {
+    const track = this.stream?.getVideoTracks?.()[0];
+    return track?.label || (this.isRunning() ? 'Cámara activa' : 'Inactiva');
+  }
+
   public async start(config: CameraConfig = DEFAULT_CAMERA_CONFIG): Promise<MediaStream> {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       throw new Error(
@@ -39,7 +62,7 @@ export class CameraService {
         width: { ideal: config.width },
         height: { ideal: config.height },
         frameRate: { ideal: config.fps, max: 60 },
-        facingMode: 'user',
+        ...(config.deviceId ? { deviceId: { exact: config.deviceId } } : { facingMode: 'user' }),
       },
       audio: false,
     };
