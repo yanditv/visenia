@@ -1,4 +1,8 @@
-const predeterminado = { inactividadSegundos: 180, avisoSegundos: 30 };
+const predeterminado: {
+  inactividadSegundos: number;
+  avisoSegundos: number;
+  sesionSegundos?: number;
+} = { inactividadSegundos: 40, avisoSegundos: 20, sesionSegundos: 180 };
 
 export function instalarQuiosco(doc: Document, win: Window, alFinalizar: () => void) {
   const aviso = doc.getElementById('idle-dialog') as HTMLDialogElement;
@@ -7,6 +11,9 @@ export function instalarQuiosco(doc: Document, win: Window, alFinalizar: () => v
   let config = predeterminado;
   let activo = false;
   let vencimiento = 0;
+  // Tope de la visita completa (RF-29): termina aunque haya actividad continua.
+  let inicioVisita = 0;
+  let sesionAvisada = false;
   let temporizador: number | undefined;
 
   void fetch('/quiosco.json', {
@@ -17,16 +24,18 @@ export function instalarQuiosco(doc: Document, win: Window, alFinalizar: () => v
     .then((response) => (response.ok ? response.json() : null))
     .then((ajustes) => {
       if (!ajustes) return;
-      const { inactividadSegundos, avisoSegundos } = ajustes;
+      const { inactividadSegundos, avisoSegundos, sesionSegundos } = ajustes;
       if (
         Number.isInteger(inactividadSegundos) &&
-        inactividadSegundos >= 60 &&
+        inactividadSegundos >= 30 &&
         inactividadSegundos <= 3600 &&
         Number.isInteger(avisoSegundos) &&
         avisoSegundos >= 20 &&
-        avisoSegundos <= 120
+        avisoSegundos <= 120 &&
+        (sesionSegundos === undefined ||
+          (Number.isInteger(sesionSegundos) && sesionSegundos >= 60 && sesionSegundos <= 3600))
       ) {
-        config = { inactividadSegundos, avisoSegundos };
+        config = { inactividadSegundos, avisoSegundos, sesionSegundos };
         actividad();
       }
     })
@@ -35,6 +44,8 @@ export function instalarQuiosco(doc: Document, win: Window, alFinalizar: () => v
   function finalizar() {
     if (!activo) return;
     activo = false;
+    inicioVisita = 0;
+    sesionAvisada = false;
     win.clearTimeout(temporizador);
     if (final.open) final.close();
     if (aviso.open) aviso.close();
@@ -44,9 +55,16 @@ export function instalarQuiosco(doc: Document, win: Window, alFinalizar: () => v
   function comprobar() {
     if (!activo) return;
     win.clearTimeout(temporizador);
-    const restante = vencimiento - Date.now();
+    const tope = config.sesionSegundos ? inicioVisita + config.sesionSegundos * 1000 : Infinity;
+    const limitaSesion = tope <= vencimiento;
+    const restante = Math.min(vencimiento, tope) - Date.now();
     if (restante <= 0) {
       finalizar();
+      return;
+    }
+    // Tras avisar del fin de la visita, «Continuar» no la extiende: solo cierra el aviso.
+    if (limitaSesion && sesionAvisada && !aviso.open) {
+      temporizador = win.setTimeout(comprobar, restante);
       return;
     }
     const hastaAviso = restante - config.avisoSegundos * 1000;
@@ -57,6 +75,7 @@ export function instalarQuiosco(doc: Document, win: Window, alFinalizar: () => v
     if (!aviso.open) {
       if (final.open) final.close();
       aviso.showModal();
+      if (limitaSesion) sesionAvisada = true;
     }
     contador.textContent = String(Math.ceil(restante / 1000));
     temporizador = win.setTimeout(comprobar, Math.min(1000, restante));
@@ -64,7 +83,8 @@ export function instalarQuiosco(doc: Document, win: Window, alFinalizar: () => v
 
   function actividad() {
     if (!activo || aviso.open) return;
-    if (vencimiento && Date.now() >= vencimiento) {
+    const tope = config.sesionSegundos ? inicioVisita + config.sesionSegundos * 1000 : Infinity;
+    if (vencimiento && Date.now() >= Math.min(vencimiento, tope)) {
       finalizar();
       return;
     }
@@ -101,6 +121,8 @@ export function instalarQuiosco(doc: Document, win: Window, alFinalizar: () => v
     iniciar() {
       if (activo) return;
       activo = true;
+      inicioVisita = Date.now();
+      sesionAvisada = false;
       vencimiento = 0;
       actividad();
     },

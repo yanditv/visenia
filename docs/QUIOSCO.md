@@ -16,12 +16,17 @@ Edita `frontend/app/public/quiosco.json` antes de compilar, o modifica `frontend
 
 ~~~json
 {
-  "inactividadSegundos": 180,
-  "avisoSegundos": 30
+  "inactividadSegundos": 40,
+  "avisoSegundos": 20,
+  "sesionSegundos": 180
 }
 ~~~
 
-El primer valor admite entre 60 y 3600 segundos. El segundo admite entre 20 y 120 segundos y se suma al primer plazo. Durante el aviso, **Continuar visita** vuelve a iniciar el plazo. Si falta el archivo o contiene valores inválidos, se usan 180 segundos más 30 de aviso.
+- `inactividadSegundos` admite entre 30 y 3600 segundos sin actividad antes del aviso.
+- `avisoSegundos` admite entre 20 y 120 segundos y se suma al plazo anterior. Con los valores de arriba, la visita se reinicia a los 60 segundos sin que nadie toque la pantalla. Durante el aviso, **Continuar visita** vuelve a iniciar ese plazo.
+- `sesionSegundos` es opcional y admite entre 60 y 3600 segundos. Es el tope de la visita completa (RF-29): termina aunque haya actividad continua. Se avisa durante los últimos `avisoSegundos`, y **Continuar visita** cierra el aviso sin extender el tope. Si lo omites, no hay tope.
+
+Si falta el archivo o contiene valores inválidos, se usan 40 segundos más 20 de aviso y un tope de 180 segundos. Esto reemplaza el plazo anterior de 180 segundos de inactividad.
 
 ## Dispositivo Windows
 
