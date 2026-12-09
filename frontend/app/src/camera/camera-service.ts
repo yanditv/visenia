@@ -20,7 +20,10 @@ export class CameraService {
   private stream: MediaStream | null = null;
   private videoElement: HTMLVideoElement | null = null;
 
-  constructor(videoElement: HTMLVideoElement) {
+  constructor(
+    videoElement: HTMLVideoElement,
+    private readonly alPerderCamara?: () => void
+  ) {
     this.videoElement = videoElement;
   }
 
@@ -51,6 +54,17 @@ export class CameraService {
         throw new Error('Solicitud de cámara cancelada.');
       }
       this.stream = stream;
+      for (const track of stream.getVideoTracks()) {
+        track.addEventListener(
+          'ended',
+          () => {
+            if (this.stream !== stream) return;
+            this.stop();
+            this.alPerderCamara?.();
+          },
+          { once: true }
+        );
+      }
       if (this.videoElement) {
         this.videoElement.srcObject = this.stream;
         await this.videoElement.play();

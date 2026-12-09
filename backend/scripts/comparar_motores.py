@@ -5,7 +5,7 @@ import gzip
 import json
 import os
 import sys
-from collections import Counter
+from collections import Counter, defaultdict
 from pathlib import Path
 from time import perf_counter, process_time
 
@@ -65,17 +65,102 @@ def resumir(filas, clases):
     )
 
 
+def resumir_agrupado(filas, clases):
+    """Bootstrap por persona, preservando la dependencia intraseñante."""
+    r = resumir(filas, clases)
+    grupos = defaultdict(list)
+    for f in filas:
+        if f.get("grupo"):
+            grupos[f["grupo"]].append(f)
+    por_persona = {}
+    for grupo, data in grupos.items():
+        s = resumir(data, clases)
+        por_persona[grupo] = {k: v for k, v in s.items() if k != "muestras"}
+    r["por_persona"] = por_persona
+    r["intervalos_95_bootstrap_persona"] = None
+    if len(grupos) < 3 or sum(map(len, grupos.values())) != len(filas):
+        return r
+    indices = {clase: i for i, clase in enumerate([*clases, None])}
+    matrices = []
+    for data in grupos.values():
+        matriz = np.zeros((len(indices), len(indices)), dtype=int)
+        for fila in data:
+            matriz[indices[fila["real"]], indices[fila["decision"]]] += 1
+        matrices.append(matriz)
+    rng = np.random.default_rng(2026)
+    pesos = rng.multinomial(len(grupos), [1 / len(grupos)] * len(grupos), size=1000)
+    matrices = np.einsum("bg,gij->bij", pesos, np.stack(matrices))
+    support = matrices.sum(axis=2)[:, :-1]
+    predicted = matrices.sum(axis=1)[:, :-1]
+    tp = np.diagonal(matrices, axis1=1, axis2=2)[:, :-1]
+    covered = support > 0
+    results = {}
+    for name, num, den in (
+        ("precision_macro", tp, predicted),
+        ("recall_macro", tp, support),
+        ("f1_macro", 2 * tp, support + predicted),
+    ):
+        ratios = np.divide(num, den, out=np.zeros_like(num, dtype=float), where=den > 0)
+        counts = covered.sum(axis=1)
+        results[name] = (ratios * covered).sum(axis=1)[counts > 0] / counts[counts > 0]
+    negatives = matrices[:, -1, :].sum(axis=1)
+    results["rechazo_ajenas"] = matrices[:, -1, -1][negatives > 0] / negatives[negatives > 0]
+    r["intervalos_95_bootstrap_persona"] = {
+        name: np.quantile(values, [0.025, 0.975]).tolist() if values.size else None
+        for name, values in results.items()
+    }
+    return r
+
+
+def anatomia(toma, catalogo, real, decision, opciones):
+    from app.domain.lsec.evaluation import segment_capture
+    from app.domain.lsec.lsec_matching import prepare
+    from app.domain.lsec.perfiles import diferencias, perfil
+
+    if toma.segmentacion is None:
+        tramo = segment_capture(toma).segmentacion
+        if tramo is None:
+            return {"estado": "sin_segmento", "comparaciones_documentales": {}}
+        toma = toma.model_copy(update={"segmentacion": tramo})
+    tracks = prepare(toma)
+    comparaciones = {}
+    for key in dict.fromkeys([real, decision, *opciones]):
+        if key is None:
+            continue
+        ref = catalogo.references[key]
+        side = (
+            (toma.mano_practica or ref.hand)
+            if ref.hand != "ambas" and ref.allow_hand_switch
+            else ref.hand
+        )
+        comparaciones[key] = diferencias(
+            perfil(ref.tracks, ref.hand, ref.facial_keys),
+            perfil(tracks, side, ref.facial_keys, reflejar=side != ref.hand),
+        )
+    return {
+        "estado": "segmentada",
+        "cuadros": len(toma.gesture()),
+        "cobertura_torso": tracks.body_coverage,
+        "comparaciones_documentales": comparaciones,
+    }
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("manifiesto", type=Path)
     p.add_argument("destino", type=Path)
     p.add_argument(
-        "--motor", choices=["v2", "v3", "base4", "vecino", "consenso", "contraste"], required=True
+        "--motor",
+        choices=["v2", "v3", "base4", "vecino", "consenso", "contraste", "fases"],
+        required=True,
     )
     p.add_argument(
         "--v2-dir", type=Path, help="Directorio que contiene app/ de la versión 2 original"
     )
     p.add_argument("--particion", choices=["diagnostico", "prueba", "validacion"], required=True)
+    p.add_argument(
+        "--anatomia", action="store_true", help="Desglose por fase de fallos y abstenciones"
+    )
     args = p.parse_args()
     raiz = Path(__file__).resolve().parents[2]
     if args.motor == "v2":
@@ -96,7 +181,7 @@ def main():
         catalogos.DEFAULT_CATALOG = raiz / "backend/data/lsec/catalogo.json"
     catalogo = catalogos.get_catalog()
     kwargs = {}
-    if args.motor in {"base4", "vecino", "consenso", "contraste"}:
+    if args.motor in {"base4", "vecino", "consenso", "contraste", "fases"}:
         from app.domain.lsec.multireferencia import model_for
 
         version, variantes, fondo = (
@@ -109,12 +194,18 @@ def main():
             model_version=version,
         )
     metadata = json.loads(args.manifiesto.read_text(encoding="utf-8-sig"))
+    if args.motor != "v2" and (args.manifiesto.parent / "cohorte.json").is_file():
+        from scripts.cohorte_lsec import auditar
+
+        metadata = [
+            m for m, _ in auditar(args.manifiesto, catalogo, leer_prueba=args.particion == "prueba")
+        ]
     huellas = {
         _huella(Capture.model_validate(r.capture_data)) for r in catalogo.references.values()
     }
     usados = set()
     entrenamiento = []
-    if args.motor in {"vecino", "consenso", "contraste"}:
+    if args.motor in {"vecino", "consenso", "contraste", "fases"}:
         from app.domain.lsec.multireferencia import MODELO
 
         with gzip.open(os.getenv("VISENA_LSEC_VARIANTES", str(MODELO)), "rb") as file:
@@ -137,6 +228,8 @@ def main():
     filas = []
     for m in metadata:
         if args.particion != "diagnostico" and m["particion"] != args.particion:
+            continue
+        if m.get("estado", "aprobada") != "aprobada":
             continue
         nombre = m["archivo"]
         if Path(nombre).name != nombre or nombre in usados:
@@ -164,7 +257,11 @@ def main():
             huellas.add(huella)
             ini = perf_counter()
             cpu = process_time()
-            r = motor.recognize(toma, catalogo, segmentar=toma.segmentacion is None, **kwargs)
+            ranking = []
+            audit_kwargs = {"diagnostico": ranking} if args.anatomia and args.motor != "v2" else {}
+            r = motor.recognize(
+                toma, catalogo, segmentar=toma.segmentacion is None, **kwargs, **audit_kwargs
+            )
             f.update(
                 ms=round((perf_counter() - ini) * 1000, 3),
                 cpu_ms=round((process_time() - cpu) * 1000, 3),
@@ -172,6 +269,15 @@ def main():
                 motivo=getattr(r, "motivo", None),
                 decision=r.candidatas[0].id_referencia if r.candidatas else None,
             )
+            if (
+                args.anatomia
+                and args.motor != "v2"
+                and (real != f["decision"] or (real is not None and not r.candidatas))
+            ):
+                f["distancias_previas_a_abstencion"] = ranking
+                f["anatomia"] = anatomia(
+                    toma, catalogo, real, f["decision"], [c["id_referencia"] for c in ranking[:2]]
+                )
             if real and args.motor == "v3":
                 g = motor.evaluate(
                     EvaluationAttempt.model_validate(dict(captura, id_referencia=real)),
@@ -190,7 +296,7 @@ def main():
         filas.append(f)
     if not filas:
         raise ValueError("La partición está vacía")
-    resumen = resumir(filas, catalogo.references)
+    resumen = resumir_agrupado(filas, catalogo.references)
     resumen.update(
         motor=args.motor,
         catalogo=catalogo.version,

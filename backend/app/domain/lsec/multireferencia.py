@@ -79,7 +79,7 @@ def active_model(catalog):
     return strategy, version, variants, background
 
 
-def recognize_public(attempt, catalog, segmentar=False):
+def recognize_public(attempt, catalog, segmentar=False, *, tracks=None):
     strategy, version, variants, background = active_model(catalog)
     return recognize(
         attempt,
@@ -89,4 +89,5 @@ def recognize_public(attempt, catalog, segmentar=False):
         variants=variants,
         background=background,
         model_version=version,
+        tracks=tracks,
     )

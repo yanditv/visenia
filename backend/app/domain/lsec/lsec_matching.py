@@ -6,7 +6,7 @@ from math import hypot, sqrt
 
 import numpy as np
 
-from app.contracts.lsec import PARAMETERS, Capture, Distance
+from app.contracts.lsec import PARAMETERS, Capture, Distance, Frame
 from app.domain.lsec.dtw_comparator import dtw_distance
 from app.domain.lsec.handshape_evaluator import calculate_angles
 from app.domain.lsec.orientation_evaluator import calculate_orientation
@@ -20,6 +20,16 @@ class Tracks:
     body_coverage: float
     finger_spacing: dict
     face_positions: dict
+
+    @cached_property
+    def static_windows(self):
+        return {}
+
+    @cached_property
+    def activity_phases(self):
+        from app.domain.lsec.actividad import phases
+
+        return {side: phases(self, side) for side in self.hands}
 
     @cached_property
     def sampled_face_positions(self):
@@ -298,13 +308,19 @@ def compare_face(
 
 
 def automatic_segment(frames, width, height, *, target_hand=None):
+    # Offline extractors supply dictionaries. HTTP has already validated these points.
+    parsed = [f if isinstance(f, Frame) else Frame.model_validate(f) for f in frames]
+    return segment_tracks(parsed, width, height, target_hand=target_hand)[:3]
+
+
+def segment_tracks(frames, width, height, *, target_hand=None):
     def active(frame, side):
-        pose, hand = frame.get("pose"), frame.get(f"mano_{side}")
-        if not pose or not hand or min(shoulder["visibility"] for shoulder in pose[11:13]) < 0.5:
+        pose, hand = frame.pose, getattr(frame, f"mano_{side}")
+        if not pose or not hand or min(shoulder.visibility for shoulder in pose[11:13]) < 0.5:
             return False
         left, right = pose[11:13]
-        shoulder_width = hypot((left["x"] - right["x"]) * width / height, left["y"] - right["y"])
-        return hand[0]["y"] < (left["y"] + right["y"]) / 2 + 0.95 * shoulder_width
+        shoulder_width = hypot((left.x - right.x) * width / height, left.y - right.y)
+        return hand[0].y < (left.y + right.y) / 2 + 0.95 * shoulder_width
 
     ranges = []
     # The supporting hand may enter later or leave earlier. Try the continuous
@@ -321,18 +337,15 @@ def automatic_segment(frames, width, height, *, target_hand=None):
             present = [
                 index
                 for index, frame in enumerate(frames)
-                if frame.get("mano_derecha")
-                and frame.get("mano_izquierda")
+                if frame.mano_derecha
+                and frame.mano_izquierda
                 and (active(frame, "derecha") or active(frame, "izquierda"))
             ]
         else:
             present = [index for index, frame in enumerate(frames) if active(frame, side)]
         groups = []
         for index in present:
-            if (
-                not groups
-                or frames[index]["timestamp_ms"] - frames[groups[-1][-1]]["timestamp_ms"] > 250
-            ):
+            if not groups or frames[index].timestamp_ms - frames[groups[-1][-1]].timestamp_ms > 250:
                 groups.append([])
             groups[-1].append(index)
         ranges.extend(
@@ -342,26 +355,19 @@ def automatic_segment(frames, width, height, *, target_hand=None):
         raise ValueError("Sin tramo continuo de manos detectadas en la zona de seña.")
     for _, start, end, side in sorted(ranges, reverse=True):
         segment = frames[start : end + 1]
-        if len(segment) > 300 or segment[-1]["timestamp_ms"] - segment[0]["timestamp_ms"] > 20_000:
+        if len(segment) > 300 or segment[-1].timestamp_ms - segment[0].timestamp_ms > 20_000:
             continue
-        tracks = prepare(
-            Capture.model_validate(
-                {
-                    "ancho": width,
-                    "alto": height,
-                    "frames": [dict(frame, frame_idx=i) for i, frame in enumerate(segment)],
-                }
-            )
-        )
+        # Indices belong to the parent capture. prepare() consumes the ordered slice directly.
+        tracks = prepare(Capture.model_construct(ancho=width, alto=height, frames=segment))
         if side == "ambas" or target_hand == "ambas":
             if usable_reference(tracks, "ambas"):
-                return start, end, "ambas"
+                return start, end, "ambas", tracks
             continue
         other = "derecha" if side == "izquierda" else "izquierda"
         if sum(active(frame, other) for frame in segment) / len(
             segment
         ) >= 0.60 and usable_reference(tracks, "ambas"):
-            return start, end, "ambas"
+            return start, end, "ambas", tracks
         if usable_reference(tracks, side):
-            return start, end, side
+            return start, end, side, tracks
     raise ValueError("Ningún tramo supera la cobertura mínima. Revise el intervalo o el video.")

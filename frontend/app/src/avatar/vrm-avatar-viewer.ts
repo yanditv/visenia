@@ -173,7 +173,8 @@ export class VrmAvatarViewer {
 
       if (now > 0) {
         if (now + 0.5 < nextDraw) return;
-        nextDraw = Math.max(nextDraw + 1000 / 60, now);
+        const intervalo = 1000 / (this.mirrored ? 30 : 60);
+        nextDraw = now + intervalo - (Math.max(0, now - nextDraw) % intervalo);
       }
       const delta = Math.min(Math.max(this.clock.getDelta(), 0), 0.1);
       // A paused guide retains the last rendered frame until it changes or the canvas resizes.

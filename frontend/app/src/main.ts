@@ -64,7 +64,7 @@ let countdownEnd = 0;
 let preparationId = 0;
 
 // ─── Servicios ───────────────────────────────────────────────────────────────
-const cameraService = new CameraService(video);
+const cameraService = new CameraService(video, recuperarCamara);
 const referenceStatus = document.getElementById('reference-status') as HTMLSpanElement;
 const trackingCanvas = document.getElementById('tracking-canvas') as HTMLCanvasElement;
 const trackingToggle = document.getElementById('toggle-tracking')!;
@@ -103,8 +103,8 @@ const practicaLsec = new PracticaLsec(
   (id, nota) => progreso.practicar(id, nota),
   (texto, fase) => {
     const estado = document.getElementById('tracking-match')!;
-    if (fase) estado.dataset.estado = fase;
-    else delete estado.dataset.estado;
+    if (fase && estado.dataset.estado !== fase) estado.dataset.estado = fase;
+    else if (!fase && estado.dataset.estado) delete estado.dataset.estado;
     if (estado.textContent !== texto) estado.textContent = texto;
   }
 );
@@ -113,7 +113,7 @@ const manoPreferida = document.getElementById('preferred-hand') as HTMLSelectEle
 reconocimientoLibre.addEventListener('change', cancelarPractica);
 manoPreferida.addEventListener('change', cancelarPractica);
 cancelPreparation.addEventListener('click', cancelarPractica);
-probarSena.addEventListener('click', iniciarPractica);
+probarSena.addEventListener('click', () => iniciarPractica());
 
 function activarToma() {
   const ref = catalogoService.getNivel();
@@ -132,16 +132,19 @@ function activarToma() {
   );
 }
 
-async function iniciarPractica() {
+async function iniciarPractica(reconexion = false) {
   if (actividadActual === 'reto') return;
   if (practicaLsec.grabando || practicaLsec.puedeReenviar) return activarToma();
   if (fase !== 'guia' || activeUnit === null || !avatarViewer?.getVrm()) return;
+  recuperacionDeCamara = reconexion;
   const token = ++preparationId;
   practicaLsec.cancelar();
   annotation.finish();
   isSimulating = false;
   btnToggleSynthetic.textContent = mensajes.activarSimulacion;
   cambiarFase('preparando');
+  if (reconexion)
+    referenceStatus.textContent = 'Reconectando la cámara. La toma volverá a empezar.';
   if (window.matchMedia?.('(max-width: 780px)').matches) {
     avatarSource.focus({ preventScroll: true });
     avatarSource.scrollIntoView({ block: 'start' });
@@ -163,6 +166,21 @@ async function iniciarPractica() {
   }
   countdownEnd = performance.now() + 3000;
   cambiarFase('cuenta');
+}
+
+function recuperarCamara() {
+  const reintentar = fase !== 'guia' && !recuperacionDeCamara && !document.hidden;
+  cancelarPractica();
+  annotation.finish();
+  if (reintentar) {
+    void iniciarPractica(true);
+    return;
+  }
+  resourceStatus(
+    'camera',
+    'Se perdió la cámara. Revisa la conexión y vuelve a practicar.',
+    'error'
+  );
 }
 
 function falloSeguimiento(error: unknown) {
@@ -216,6 +234,7 @@ let sessionId = 0;
 let cameraRequest = 0;
 let cameraOwner = 0;
 let cameraOwnerRequest = 0;
+let recuperacionDeCamara = false;
 let animationFrame: number | null = null;
 const loadErrors = new Set<string>();
 
@@ -660,6 +679,7 @@ backToThemes.addEventListener('click', () => {
 });
 
 function finalizarVisita() {
+  practicaLsec.finalizarVisita();
   mapUnit = null;
   if (activeUnit !== null) leavePractice();
   annotation.reiniciar();
@@ -911,7 +931,10 @@ async function detectarCuadro(timestamp: number) {
     const detection = await visionService!.detect(
       video,
       timestamp,
-      annotation.isRecording() ? 'ambas' : manos
+      annotation.isRecording() ? 'ambas' : manos,
+      annotation.isRecording() ||
+        reconocimientoLibre.checked ||
+        requiereRostro(catalogoService.getNivel())
     );
     if (token !== cameraRequest || !cameraService.isRunning()) return;
     totalInferenciaMs += performance.now() - timestamp;
@@ -924,6 +947,14 @@ async function detectarCuadro(timestamp: number) {
   } finally {
     inferencePending = false;
   }
+}
+
+function requiereRostro(nivel: ReturnType<CatalogoPlayerService['getNivel']>) {
+  if (!nivel) return true;
+  return (
+    !('parametros_fonologicos' in nivel) ||
+    nivel.parametros_fonologicos?.prosoponema_no_manual?.requerido !== false
+  );
 }
 
 let lastDetection: Awaited<ReturnType<VisionRunner['detect']>> = {
@@ -1010,7 +1041,12 @@ function animationLoop(timestamp: number) {
     const remaining = practicaLsec.segundosRestantes(timestamp);
     const timer = `Grabando · ${remaining} s`;
     if (captureProgress.textContent !== timer) captureProgress.textContent = timer;
-    practicaLsec.registrar(userLandmarks, freshFrame ? lastDetectionAt : timestamp, freshFrame);
+    practicaLsec.registrar(
+      userLandmarks,
+      freshFrame ? lastDetectionAt : timestamp,
+      freshFrame,
+      lastDetection.origenFrame
+    );
   }
   if (fase !== 'espejo' && !isSimulating && !annotation.isRecording()) {
     const guideUpdate = catalogoService.update(timestamp);

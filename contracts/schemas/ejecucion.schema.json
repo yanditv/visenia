@@ -114,6 +114,7 @@
       "type": "object",
       "required": ["frame_idx", "timestamp_ms"],
       "properties": {
+        "origen_frame": { "type": "integer", "minimum": 0 },
         "frame_idx": { "type": "integer", "minimum": 0 },
         "timestamp_ms": { "type": "number", "minimum": 0 },
         "pose": {

@@ -37,6 +37,7 @@ class Point(ContractModel):
 
 
 class Frame(ContractModel):
+    origen_frame: int | None = Field(default=None, ge=0)
     frame_idx: int = Field(ge=0)
     timestamp_ms: Number = Field(ge=0)
     image_aspect: Number | None = Field(default=None, gt=0)
@@ -112,6 +113,7 @@ class Capture(ContractModel):
 
 
 class Attempt(Capture):
+    captura_id: Annotated[str, StringConstraints(max_length=64, min_length=1)] | None = None
     schema_version: Literal["1.1.0"]
     modo: Literal["practica_libre", "investigacion_pin", "kiosco"] = "practica_libre"
     mano_practica: Literal["izquierda", "derecha"] | None = None
@@ -185,7 +187,17 @@ class SimilarityGrade(ContractModel):
 
 
 class Recognition(ContractModel):
-    motivo: Literal["movimiento_incompleto"] | None = None
+    mano_sostenida: Side | None = None
+    motivo: (
+        Literal[
+            "movimiento_incompleto",
+            "reposo",
+            "captura_congelada",
+            "configuracion_incompatible",
+            "ambiguedad",
+        ]
+        | None
+    ) = None
     estado: Literal[
         "experimental", "datos_insuficientes", "sin_referencias", "sin_coincidencia", "ambigua"
     ]
@@ -244,9 +256,19 @@ class AppliedCalibration(ContractModel):
 
 
 class Evaluation(ContractModel):
+    mano_sostenida: Side | None = None
     coordinacion_desviacion: Number | None = None
     indicacion_verificada: str | None = None
-    motivo: Literal["movimiento_incompleto"] | None = None
+    motivo: (
+        Literal[
+            "movimiento_incompleto",
+            "reposo",
+            "captura_congelada",
+            "configuracion_incompatible",
+            "ambiguedad",
+        ]
+        | None
+    ) = None
     estado: Literal["evaluado", "sin_calibracion", "datos_insuficientes"]
     version_catalogo: str
     version_motor: str | None = None

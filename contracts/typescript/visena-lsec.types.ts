@@ -1,5 +1,6 @@
 export type Punto = { x: number; y: number; z: number; visibility?: number };
 export type FrameCaptura = {
+  origen_frame?: number;
   frame_idx: number;
   timestamp_ms: number;
   image_aspect?: number;
@@ -21,6 +22,7 @@ export type Segmentacion = {
 
 export type Modo = "practica_libre" | "investigacion_pin" | "kiosco";
 export type Intento = {
+  captura_id?: string;
   schema_version: "1.1.0";
   ancho: number;
   alto: number;
@@ -102,7 +104,14 @@ export type Ejecucion = {
 export type Evaluacion = {
   coordinacion_desviacion?: number | null;
   indicacion_verificada?: string | null;
-  motivo?: "movimiento_incompleto" | null;
+  mano_sostenida?: "izquierda" | "derecha" | "ambas" | null;
+  motivo?:
+    | "movimiento_incompleto"
+    | "reposo"
+    | "captura_congelada"
+    | "configuracion_incompatible"
+    | "ambiguedad"
+    | null;
   version_motor?: string | null;
   calibracion_aplicada?: {
     puntaje_minimo: number;
@@ -121,7 +130,14 @@ export type Evaluacion = {
 };
 
 export type Reconocimiento = {
-  motivo?: "movimiento_incompleto" | null;
+  mano_sostenida?: "izquierda" | "derecha" | "ambas" | null;
+  motivo?:
+    | "movimiento_incompleto"
+    | "reposo"
+    | "captura_congelada"
+    | "configuracion_incompatible"
+    | "ambiguedad"
+    | null;
   version_motor?: string | null;
   similitud?: Similitud | null;
   estado:

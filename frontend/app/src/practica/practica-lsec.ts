@@ -10,20 +10,24 @@ import type { VistaResultado } from './resultado';
 import type { HolisticFrameLandmarks } from '../render/skeleton-renderer';
 
 type EstadoVivo =
-  | 'espera'
-  | 'manos'
-  | 'preparado'
-  | 'en_curso'
-  | 'analizando'
-  | 'posible'
-  | 'completada'
-  | 'reconocida'
-  | 'correccion'
-  | 'desconocida';
+  | 'ESPERANDO_USUARIO'
+  | 'MANOS_DETECTADAS'
+  | 'PREPARADO'
+  | 'SENA_EN_CURSO'
+  | 'ANALIZANDO'
+  | 'COINCIDENCIA_PROVISIONAL'
+  | 'EN_REPOSO'
+  | 'EVIDENCIA_INSUFICIENTE'
+  | 'CONFIGURACION_CANDIDATA'
+  | 'SEGUIMIENTO_PERDIDO'
+  | 'SENA_CONFIRMADA'
+  | 'MOVIMIENTO_INCOMPLETO'
+  | 'GESTO_NO_RECONOCIDO';
 const ventanaMs = 2400;
 const pasoMs = 500;
 const duracionTomaMs = 6000;
-type Captura = { intento: Intento; objetivo?: IdReferencia };
+type Mano = 'izquierda' | 'derecha' | 'ambas';
+type Captura = { intento: Intento; objetivo?: IdReferencia; provisional?: IdReferencia };
 const erroresDeToma = new Map([
   [404, 'La referencia ya no está disponible. Elige otra seña para practicar.'],
   [413, 'La toma supera el tamaño permitido. Graba una toma más corta.'],
@@ -34,6 +38,7 @@ export class PracticaLsec {
   readonly colores = new Map<Zona, string>();
   private readonly api = clienteLsec();
   private toma?: {
+    id: string;
     frames: FrameCaptura[];
     inicio: number;
     ancho: number;
@@ -47,8 +52,68 @@ export class PracticaLsec {
   private ultimoEnvio = 0;
   private ultimaMano = -Infinity;
   private inicioVentana = 0;
+  private primerCuadroVigente = 0;
+  private cuadrosNuevosConManos = 0;
   private fase?: EstadoVivo;
   private sugerenciaAnterior?: string;
+  private porConfirmar?: { clase: IdReferencia; revision: number; instante: number };
+  private bloqueo?: { id: string; lado: Mano; postura: number[] };
+  private desbloqueoDesde?: number;
+
+  private postura(frame: FrameCaptura, lado: Mano) {
+    const a = frame.pose?.[11],
+      b = frame.pose?.[12];
+    if (!a || !b) return [];
+    const escala = Math.hypot(a.x - b.x, a.y - b.y);
+    if (escala < 0.02) return [];
+    const mano =
+      lado === 'ambas'
+        ? [...(frame.mano_derecha ?? []), ...(frame.mano_izquierda ?? [])]
+        : frame[('mano_' + lado) as 'mano_derecha' | 'mano_izquierda'];
+    return (mano ?? []).flatMap((p) => [
+      (p.x - (a.x + b.x) / 2) / escala,
+      (p.y - (a.y + b.y) / 2) / escala,
+    ]);
+  }
+
+  private retornoMedido(frames: FrameCaptura[], ms: number) {
+    // Una muñeca que baja respecto de los hombros antes de salir del encuadre
+    // delimita una ejecución. Una desaparición sin trayectoria invalida la ventana.
+    const finales = frames.filter((f) => ms - f.timestamp_ms <= 650);
+    for (const lado of ['mano_izquierda', 'mano_derecha'] as const) {
+      const alturas = finales.flatMap((f) => {
+        const a = f.pose?.[11],
+          b = f.pose?.[12],
+          mano = f[lado]?.[0];
+        if (!a || !b || !mano || Math.min(a.visibility ?? 1, b.visibility ?? 1) < 0.5) return [];
+        const escala = Math.hypot(a.x - b.x, (a.y - b.y) / (f.image_aspect ?? 1));
+        return escala > 0.02 ? [(mano.y - (a.y + b.y) / 2) / ((f.image_aspect ?? 1) * escala)] : [];
+      });
+      if (
+        alturas.length >= 4 &&
+        alturas.at(-1)! > 0.25 &&
+        alturas.at(-1)! - Math.min(...alturas.slice(0, -2)) > 0.35 &&
+        alturas.at(-1)! > alturas.at(-2)!
+      )
+        return true;
+    }
+    return false;
+  }
+
+  private actualizarRearme(frame: FrameCaptura, ms: number) {
+    if (!this.bloqueo || !frame.pose?.length) return;
+    const actual = this.postura(frame, this.bloqueo.lado),
+      previa = this.bloqueo.postura;
+    const distinta =
+      !actual.length ||
+      actual.length !== previa.length ||
+      Math.sqrt(actual.reduce((s, v, i) => s + (v - previa[i]) ** 2, 0) / actual.length) > 0.18;
+    if (!distinta) this.desbloqueoDesde = undefined;
+    else {
+      this.desbloqueoDesde ??= ms;
+      if (ms - this.desbloqueoDesde >= 200) this.bloqueo = undefined;
+    }
+  }
 
   constructor(
     private boton: HTMLButtonElement,
@@ -84,6 +149,7 @@ export class PracticaLsec {
   }
 
   cancelar() {
+    this.porConfirmar = undefined;
     this.consultaEnVivo?.abort();
     this.consultaEnVivo = undefined;
     this.sugerenciaAnterior = undefined;
@@ -91,6 +157,8 @@ export class PracticaLsec {
     this.ultimoEnvio = 0;
     this.ultimaMano = -Infinity;
     this.inicioVentana = 0;
+    this.primerCuadroVigente = 0;
+    this.cuadrosNuevosConManos = 0;
     this.alCompararEnVivo?.('');
     this.colores.clear();
     this.reintento = undefined;
@@ -101,6 +169,11 @@ export class PracticaLsec {
     this.boton.textContent = 'Practicar con cámara';
     this.salida.textContent = '';
     this.vista?.limpiar();
+  }
+
+  finalizarVisita() {
+    this.cancelar();
+    this.bloqueo = undefined;
   }
 
   activar(
@@ -119,7 +192,9 @@ export class PracticaLsec {
       this.salida.textContent = 'Activa la cámara y espera a que el espejo muestre tu movimiento.';
       return;
     }
+    this.desbloqueoDesde = undefined;
     this.toma = {
+      id: crypto.randomUUID(),
       frames: [],
       inicio: performance.now(),
       ancho,
@@ -127,26 +202,36 @@ export class PracticaLsec {
       objetivo,
       mano_practica,
     };
-    this.indicar('espera', 'Coloca las manos dentro del encuadre.');
+    this.indicar('ESPERANDO_USUARIO', 'Colócate frente a la cámara.');
     this.vista?.limpiar('recording');
     this.boton.textContent = 'Terminar toma';
     this.salida.textContent =
       'Haz una seña y pulsa Terminar toma. La captura dura hasta seis segundos.';
   }
 
-  registrar(landmarks: HolisticFrameLandmarks, ahora: number, fresco: boolean) {
+  registrar(
+    landmarks: HolisticFrameLandmarks,
+    ahora: number,
+    fresco: boolean,
+    origenFrame?: number
+  ) {
     const toma = this.toma;
     if (!toma) return;
     const ms = Math.round(ahora - toma.inicio);
+    if (ms - this.ultimaMano > 350 && Number.isFinite(this.ultimaMano)) {
+      this.ultimaMano = -Infinity;
+      this.porConfirmar = undefined;
+      this.sugerenciaAnterior = undefined;
+      this.cuadrosNuevosConManos = 0;
+      this.consultaEnVivo?.abort();
+      this.consultaEnVivo = undefined;
+      toma.frames.length = 0;
+      this.primerCuadroVigente = this.inicioVentana = 0;
+      this.indicar('SEGUIMIENTO_PERDIDO', 'Coloca las manos dentro del encuadre.');
+    }
     if (ms >= duracionTomaMs) {
       void this.terminar();
       return;
-    }
-    if (ms - this.ultimaMano > 350 && Number.isFinite(this.ultimaMano)) {
-      this.ultimaMano = -Infinity;
-      this.sugerenciaAnterior = undefined;
-      this.consultaEnVivo?.abort();
-      this.indicar('espera', 'Coloca las manos dentro del encuadre.');
     }
     if (
       fresco &&
@@ -159,38 +244,63 @@ export class PracticaLsec {
         toma.frames.length,
         ms
       );
+      frame.origen_frame = origenFrame;
+      this.actualizarRearme(frame, ms);
       toma.frames.push(frame);
+      const pendiente = this.porConfirmar;
+      if (
+        pendiente &&
+        origenFrame !== undefined &&
+        origenFrame > pendiente.revision &&
+        ms > pendiente.instante &&
+        ms - this.ultimaMano <= 250
+      ) {
+        // Nueva exposición en la misma ventana. El servidor vuelve a segmentar y decidir.
+        void this.terminar(pendiente.clase);
+        return;
+      }
       if (frame.mano_derecha?.length || frame.mano_izquierda?.length) {
         if (ms - this.ultimaMano > 350) {
           this.inicioVentana = toma.frames.length - 1;
-          this.indicar('manos', 'Manos detectadas.');
+          this.indicar('MANOS_DETECTADAS', 'Manos detectadas.');
         } else if (
-          this.fase === 'manos' &&
+          this.fase === 'MANOS_DETECTADAS' &&
           ms - toma.frames[this.inicioVentana].timestamp_ms >= 160
         ) {
-          this.indicar('preparado', 'Preparado para ejecutar la seña.');
+          this.indicar('PREPARADO', 'Preparado para ejecutar la seña.');
         } else if (
-          this.fase === 'preparado' &&
+          this.fase === 'PREPARADO' &&
           ms - toma.frames[this.inicioVentana].timestamp_ms >= 320
         ) {
-          this.indicar('en_curso', 'Seña en progreso.');
+          this.indicar(
+            'CONFIGURACION_CANDIDATA',
+            'Mantén la configuración o realiza el movimiento.'
+          );
         }
         this.ultimaMano = ms;
-      }
-      if (
-        this.alCompararEnVivo &&
-        !this.consultaEnVivo &&
-        ms - this.ultimoEnvio >= pasoMs &&
-        (frame.mano_derecha?.length || frame.mano_izquierda?.length)
+        if (ms > this.ultimoEnvio) this.cuadrosNuevosConManos++;
+        if (
+          this.alCompararEnVivo &&
+          !this.consultaEnVivo &&
+          ms - this.ultimoEnvio >= pasoMs &&
+          this.cuadrosNuevosConManos >= 4
+        ) {
+          void this.compararEnVivo(toma, ms);
+        }
+      } else if (
+        frame.origen_frame !== undefined &&
+        frame.pose?.length &&
+        ms - this.ultimaMano <= 250 &&
+        this.retornoMedido(toma.frames, ms)
       ) {
-        const nuevas = toma.frames
-          .slice(this.inicioVentana)
-          .filter(
-            (f) =>
-              f.timestamp_ms > this.ultimoEnvio &&
-              (f.mano_derecha?.length || f.mano_izquierda?.length)
-          );
-        if (nuevas.length >= 5) void this.compararEnVivo(toma, ms);
+        void this.terminar(this.porConfirmar?.clase);
+        return;
+      } else if (
+        !Number.isFinite(this.ultimaMano) &&
+        frame.pose?.length &&
+        this.fase !== 'SEGUIMIENTO_PERDIDO'
+      ) {
+        this.indicar('PREPARADO', 'Coloca tus manos dentro del encuadre.');
       }
     }
   }
@@ -199,14 +309,17 @@ export class PracticaLsec {
     const control = new AbortController();
     this.consultaEnVivo = control;
     this.ultimoEnvio = ms;
-    if (this.fase === 'en_curso' || this.fase === 'preparado')
-      this.indicar('analizando', 'Analizando el movimiento…');
-    const inicio = Math.max(toma.frames[this.inicioVentana].timestamp_ms, ms - ventanaMs);
+    this.cuadrosNuevosConManos = 0;
+    if (this.fase === 'SENA_EN_CURSO' || this.fase === 'PREPARADO')
+      this.indicar('ANALIZANDO', 'Analizando el movimiento…');
+    this.primerCuadroVigente = Math.max(this.primerCuadroVigente, this.inicioVentana);
+    while (toma.frames[this.primerCuadroVigente].timestamp_ms < ms - ventanaMs)
+      this.primerCuadroVigente++;
     const frames = toma.frames
-      .slice(this.inicioVentana)
-      .filter((f) => f.timestamp_ms >= inicio)
+      .slice(this.primerCuadroVigente)
       .map((f, frame_idx) => ({ ...f, frame_idx }));
     const intento: Intento = {
+      captura_id: toma.id,
       schema_version: '1.1.0',
       modo: 'kiosco',
       ancho: toma.ancho,
@@ -216,6 +329,13 @@ export class PracticaLsec {
     };
     const signal = AbortSignal.any([control.signal, AbortSignal.timeout(2200)]);
     try {
+      const revision = frames[frames.length - 1].origen_frame;
+      const solicitarConfirmacion = (similitud?: Similitud | null) => {
+        if (!similitud || revision === undefined || this.bloqueo?.id === similitud.id_referencia)
+          return;
+        this.porConfirmar = { clase: similitud.id_referencia, revision, instante: ms };
+        this.indicar('COINCIDENCIA_PROVISIONAL', 'Comprobando la coincidencia con nuevos cuadros…');
+      };
       if (toma.objetivo) {
         const r = await this.api.evaluar(
           { ...intento, id_referencia: toma.objetivo },
@@ -223,54 +343,70 @@ export class PracticaLsec {
           true
         );
         if (this.toma !== toma || signal.aborted) return;
+        if (r.motivo === 'reposo' || r.motivo === 'captura_congelada') {
+          this.sugerenciaAnterior = undefined;
+          this.indicar('EN_REPOSO', 'Esperando que realices una seña.');
+          return;
+        }
         const pista =
           r.indicacion_verificada ??
           (r.motivo === 'movimiento_incompleto' ? 'Completa el recorrido de la seña.' : undefined);
-        if (pista && pista === this.sugerenciaAnterior) this.indicar('correccion', pista);
+        if (pista && pista === this.sugerenciaAnterior)
+          this.indicar('MOVIMIENTO_INCOMPLETO', pista);
         else
           this.indicar(
-            'analizando',
+            r.similitud ? 'SENA_EN_CURSO' : 'EVIDENCIA_INSUFICIENTE',
             r.similitud ? 'Comparando tu ejecución con la guía.' : 'Buscando una secuencia medible.'
           );
         this.sugerenciaAnterior = pista;
+        solicitarConfirmacion(r.similitud);
       } else {
         const r = await this.api.reconocer(intento, signal, true);
         if (this.toma !== toma || signal.aborted) return;
+        if (r.motivo === 'reposo' || r.motivo === 'captura_congelada') {
+          this.sugerenciaAnterior = undefined;
+          this.indicar('EN_REPOSO', 'Esperando que realices una seña.');
+          return;
+        }
         const candidata = r.candidatas[0];
         if (candidata && candidata.id_referencia === this.sugerenciaAnterior)
-          this.indicar('posible', 'Coincidencia provisional · ' + candidata.glosa);
+          this.indicar('COINCIDENCIA_PROVISIONAL', 'Coincidencia provisional · ' + candidata.glosa);
         else
           this.indicar(
-            'analizando',
+            candidata ? 'SENA_EN_CURSO' : 'EVIDENCIA_INSUFICIENTE',
             candidata
               ? 'Comprobando la coincidencia…'
               : 'Evidencia insuficiente para identificar la seña.'
           );
         this.sugerenciaAnterior = candidata?.id_referencia;
+        solicitarConfirmacion(r.similitud);
       }
     } catch {
       if (this.toma === toma && !control.signal.aborted) {
         this.sugerenciaAnterior = undefined;
-        this.indicar('en_curso', 'Seña en progreso.');
+        this.indicar('EVIDENCIA_INSUFICIENTE', 'Esperando nuevas observaciones.');
       }
     } finally {
       if (this.consultaEnVivo === control) this.consultaEnVivo = undefined;
     }
   }
 
-  private async terminar() {
+  private async terminar(provisional?: IdReferencia) {
     const toma = this.toma;
     this.cancelar();
-    this.indicar('completada', 'Toma completada.');
+    this.indicar('ANALIZANDO', 'Toma completada.');
     this.alTerminarCaptura?.();
     if (!toma || toma.frames.length < 4) {
+      this.indicar('EVIDENCIA_INSUFICIENTE', 'Se necesitan más cuadros de cámara.');
       this.vista?.limpiar('error');
       this.salida.textContent = 'Se necesitan más cuadros de cámara. Repite la toma.';
       return;
     }
     return this.comparar({
+      provisional,
       objetivo: toma.objetivo,
       intento: {
+        captura_id: toma.id,
         schema_version: '1.1.0',
         modo: 'kiosco',
         ancho: toma.ancho,
@@ -296,8 +432,28 @@ export class PracticaLsec {
       const r = objetivo
         ? await this.api.evaluar({ ...intento, id_referencia: objetivo }, signal, true)
         : await this.api.reconocer(intento, signal, true);
-      if (control.signal.aborted) return;
+      if (signal.aborted || this.pendiente !== control) return;
       this.reintento = undefined;
+      const clase =
+        r.similitud?.id_referencia ?? ('ejecucion' in r ? r.ejecucion?.id_referencia : undefined);
+      if (captura.provisional && clase && captura.provisional !== clase) {
+        this.salida.textContent =
+          'La identificación cambió durante la toma. Repite la seña completa.';
+        this.indicar('EVIDENCIA_INSUFICIENTE', this.salida.textContent);
+        this.vista?.limpiar();
+        return;
+      }
+      if (r.mano_sostenida && clase) {
+        if (this.bloqueo?.id === clase) {
+          this.salida.textContent = 'Relaja la mano antes de repetir esta seña.';
+          this.indicar('EN_REPOSO', this.salida.textContent);
+          this.vista?.limpiar();
+          return;
+        }
+        const lado = r.mano_sostenida;
+        const ultimo = [...intento.frames].reverse().find((f) => this.postura(f, lado).length);
+        if (ultimo) this.bloqueo = { id: clase, lado, postura: this.postura(ultimo, lado) };
+      } else if (clase) this.bloqueo = undefined;
       let texto =
         'Faltó seguimiento durante la seña. Repite la toma con los hombros y las manos que usas visibles de principio a fin.';
       if ('ejecucion' in r && r.ejecucion) {
@@ -331,18 +487,29 @@ export class PracticaLsec {
       if (r.motivo === 'movimiento_incompleto')
         texto =
           'Se observó menos movimiento que en la referencia. Repite la seña desde el inicio y completa el recorrido o el cambio de postura.';
+      if (r.motivo === 'reposo') texto = 'Esperando que realices una seña.';
+      if (r.motivo === 'captura_congelada')
+        texto = 'La imagen está detenida. Comprueba la cámara y repite la toma.';
+      if (r.motivo === 'configuracion_incompatible')
+        texto = 'La ejecución no coincide con la guía.';
+      if (r.motivo === 'ambiguedad')
+        texto = 'La toma se parece a varias señas. Repite la ejecución.';
       if ('indicacion_verificada' in r && r.indicacion_verificada)
         texto += ' ' + r.indicacion_verificada;
       this.indicar(
-        'candidatas' in r
-          ? r.candidatas.length
-            ? 'reconocida'
-            : 'desconocida'
-          : r.ejecucion?.resultado.veredicto_aprobado
-            ? 'reconocida'
-            : r.similitud && !r.ejecucion
-              ? 'completada'
-              : 'correccion',
+        r.motivo === 'reposo' || r.motivo === 'captura_congelada'
+          ? 'EN_REPOSO'
+          : r.motivo === 'movimiento_incompleto'
+            ? 'MOVIMIENTO_INCOMPLETO'
+            : 'candidatas' in r
+              ? r.candidatas.length
+                ? 'SENA_CONFIRMADA'
+                : 'GESTO_NO_RECONOCIDO'
+              : r.ejecucion?.resultado.veredicto_aprobado
+                ? 'SENA_CONFIRMADA'
+                : r.similitud && !r.ejecucion
+                  ? 'SENA_CONFIRMADA'
+                  : 'EVIDENCIA_INSUFICIENTE',
         texto
       );
       this.salida.textContent = texto;
