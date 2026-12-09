@@ -111,7 +111,7 @@
   width: 100%;
   height: clamp(16rem, 50svh, 35rem);
   overflow: hidden;
-  background: var(--vs-dark);
+  background: var(--vs-dark) url('/media/avatar-background.webp') center / cover no-repeat;
 }
 
 .avatar-wrapper canvas {

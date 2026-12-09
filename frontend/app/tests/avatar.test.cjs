@@ -50,6 +50,58 @@ test('salir y volver al avatar conserva un solo bucle de animación', (t) => {
   assert.equal(scheduled.size, 1);
   v.stop();
 });
+
+test('la guía pausada conserva el cuadro y se redibuja al cambiar pose o tamaño', (t) => {
+  let scheduled;
+  global.requestAnimationFrame = (callback) => {
+    scheduled = callback;
+    return 1;
+  };
+  global.cancelAnimationFrame = () => {};
+  t.after(() => {
+    delete global.requestAnimationFrame;
+    delete global.cancelAnimationFrame;
+  });
+  const { v } = rig();
+  v.camera = new THREE.PerspectiveCamera(32, 1, 0.1, 20);
+  v.clock = { start() {}, getDelta: () => 1 / 60 };
+  v.currentVrm.update = () => {};
+  let draws = 0;
+  let resizes = 0;
+  let pixelRatio = 1;
+  v.renderer = {
+    render() {
+      draws++;
+    },
+    setPixelRatio(value) {
+      pixelRatio = value;
+    },
+    setSize() {
+      resizes++;
+    },
+  };
+  const frame = { pose: pose() };
+  v.updatePose(frame, false);
+  v.start();
+  v.updatePose(frame, false);
+  scheduled();
+  assert.equal(draws, 1);
+  v.updatePose({ pose: pose() }, false);
+  scheduled();
+  assert.equal(draws, 2);
+  v.resize(1920, 1080);
+  v.resize(1920, 1080);
+  scheduled();
+  scheduled();
+  assert.equal(resizes, 1);
+  assert.ok(1920 * 1080 * pixelRatio ** 2 <= 1_000_001);
+  assert.equal(draws, 3);
+  v.updatePose(frame);
+  scheduled();
+  scheduled();
+  assert.equal(draws, 5);
+  v.stop();
+});
 function pose() {
   const p = Array.from({ length: 33 }, () => point(0.5, 0.5));
   p[11] = point(0.7, 0.4);
@@ -132,7 +184,7 @@ test('al retirar un override vuelve el solver y al perder tracking se libera la 
 test('encuadre de cámara incluye manos altas y laterales en panel estrecho', () => {
   const { v } = rig();
   v.camera = new THREE.PerspectiveCamera(32, 1, 0.1, 20);
-  v.renderer = { setSize() {} };
+  v.renderer = { setSize() {}, setPixelRatio() {} };
   for (const aspect of [0.6, 1, 1.8]) {
     v.resize(aspect * 600, 600);
     v.camera.updateMatrixWorld(true);

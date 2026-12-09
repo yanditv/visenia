@@ -51,8 +51,11 @@ test('cambio de velocidad y pausa conservan el tiempo transcurrido', (t) => {
   assert.ok(Math.abs(c.update(200).landmarks.pose[0].x - 1.6) < 1e-9);
   now(300);
   c.pause();
-  const held = c.update(10000).landmarks.pose[0].x;
-  assert.ok(Math.abs(held - 1.8) < 1e-9);
+  const held = c.update(10000).landmarks;
+  assert.ok(Math.abs(held.pose[0].x - 1.8) < 1e-9);
+  assert.equal(c.update(11000).landmarks, held);
+  c.seekFrame(2);
+  assert.notEqual(c.update(12000).landmarks, held);
 });
 test('seek no acumula tiempo anterior y el bucle conserva el sobrante', (t) => {
   const { c, now } = player(t);

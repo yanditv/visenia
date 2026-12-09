@@ -18,6 +18,16 @@ import { HolisticFrameLandmarks, LandmarkPoint } from '../render/skeleton-render
 /** Ruta pública del modelo VRM del proyecto */
 export const VRM_MODEL_URL = '/models/visenia.vrm';
 
+const MAX_DRAW_PIXELS = 1_000_000;
+const FINGER_CHAINS = [
+  [1, ['ThumbMetacarpal', 'ThumbProximal', 'ThumbDistal']],
+  [5, ['IndexProximal', 'IndexIntermediate', 'IndexDistal']],
+  [9, ['MiddleProximal', 'MiddleIntermediate', 'MiddleDistal']],
+  [13, ['RingProximal', 'RingIntermediate', 'RingDistal']],
+  [17, ['LittleProximal', 'LittleIntermediate', 'LittleDistal']],
+] as const;
+const HAND_BONES = ['Hand', ...FINGER_CHAINS.flatMap(([, joints]) => joints)];
+
 export interface VrmAvatarConfig {
   /** Contenedor HTML donde se montará el canvas Three.js */
   container: HTMLElement;
@@ -33,6 +43,10 @@ export class VrmAvatarViewer {
   private animationFrame: number | null = null;
   private container: HTMLElement;
   private resizeObserver: ResizeObserver;
+  private renderPending = true;
+  private surfaceWidth = 0;
+  private surfaceHeight = 0;
+  private pixelRatio = 1;
 
   private overrideBones = new Set<string>();
   private frameScale = 1;
@@ -46,19 +60,14 @@ export class VrmAvatarViewer {
     const w = this.container.clientWidth || 400;
     const h = this.container.clientHeight || 600;
 
-    // 1. Escena con fondo oscuro coherente con el tema de la app
+    // 1. El fondo se dibuja en el contenedor del canvas.
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x1a1a1a);
 
     // 2. Cámara enfocando busto, cabeza y brazos (campo visual calibrado para lengua de señas)
     this.camera = new THREE.PerspectiveCamera(32.0, w / h, 0.1, 20.0);
-    this.camera.position.set(0.0, 1.18, 2.35);
-    this.camera.lookAt(0, 1.05, 0);
 
     // 3. Renderizador WebGL — el canvas se inyecta en el contenedor
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
-    this.renderer.setSize(w, h);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.container.appendChild(this.renderer.domElement);
     this.resize(w, h);
@@ -119,6 +128,7 @@ export class VrmAvatarViewer {
 
           this.currentVrm = vrm;
           this.scene.add(vrm.scene);
+          this.renderPending = true;
 
           console.log('[VrmAvatarViewer] ✓ Modelo VRM cargado:', url);
           resolve(vrm);
@@ -141,6 +151,7 @@ export class VrmAvatarViewer {
    * Actualiza los landmarks activos para retargeting en el siguiente frame.
    */
   public updatePose(landmarks: HolisticFrameLandmarks, mirrored = true): void {
+    if (this.latestLandmarks !== landmarks || this.mirrored !== mirrored) this.renderPending = true;
     this.mirrored = mirrored;
     this.latestLandmarks = landmarks;
   }
@@ -151,6 +162,7 @@ export class VrmAvatarViewer {
   public start(): void {
     if (this.isAnimating) return;
     this.isAnimating = true;
+    this.renderPending = true;
     this.clock.start();
 
     // A 120/144 Hz screen need not submit duplicate GPU work for 15–30 Hz source motion.
@@ -163,8 +175,10 @@ export class VrmAvatarViewer {
         if (now + 0.5 < nextDraw) return;
         nextDraw = Math.max(nextDraw + 1000 / 60, now);
       }
-      const delta = this.clock.getDelta();
-      this.frameScale = Math.min(Math.max(delta, 0), 0.1) * 60;
+      const delta = Math.min(Math.max(this.clock.getDelta(), 0), 0.1);
+      // A paused guide retains the last rendered frame until it changes or the canvas resizes.
+      if (this.mirrored === false && !this.renderPending) return;
+      this.frameScale = delta * 60;
       const elapsed = this.clock.elapsedTime;
 
       if (this.currentVrm) {
@@ -188,6 +202,7 @@ export class VrmAvatarViewer {
       }
 
       this.renderer.render(this.scene, this.camera);
+      this.renderPending = false;
     };
 
     animate();
@@ -302,14 +317,15 @@ export class VrmAvatarViewer {
   ): void {
     if (!this.currentVrm || hand.length !== 21) return;
     const sign = side === 'right' ? 1 : -1;
-    const vector = (a: number, b: number) =>
-      new THREE.Vector3(
-        (this.mirrored === false ? 1 : -1) * (hand[b].x - hand[a].x) * aspect,
+    const horizontal = this.mirrored === false ? 1 : -1;
+    const vector = (a: number, b: number, out: THREE.Vector3) =>
+      out.set(
+        horizontal * (hand[b].x - hand[a].x) * aspect,
         -(hand[b].y - hand[a].y),
         -((hand[b].z ?? 0) - (hand[a].z ?? 0)) * aspect
       );
-    const heading = vector(0, 9);
-    const across = vector(17, 5);
+    const heading = vector(0, 9, new THREE.Vector3());
+    const across = vector(17, 5, new THREE.Vector3());
     const normal = new THREE.Vector3().crossVectors(heading, across);
     const wrist = this.currentVrm.humanoid.getNormalizedBoneNode(
       (side + 'Hand') as VRMHumanBoneName
@@ -359,35 +375,25 @@ export class VrmAvatarViewer {
     const parentWorld = new THREE.Quaternion();
     const target = new THREE.Quaternion();
     const rest = new THREE.Vector3();
-    for (const [finger, start] of [
-      ['Thumb', 1],
-      ['Index', 5],
-      ['Middle', 9],
-      ['Ring', 13],
-      ['Little', 17],
-    ] as const) {
-      const joints =
-        finger === 'Thumb'
-          ? ['Metacarpal', 'Proximal', 'Distal']
-          : ['Proximal', 'Intermediate', 'Distal'];
+    const measured = new THREE.Vector3();
+    const response = this.response(0.65);
+    for (const [start, joints] of FINGER_CHAINS) {
       for (let j = 0; j < joints.length; j++) {
-        const bone = humanoid.getNormalizedBoneNode(
-          (side + finger + joints[j]) as VRMHumanBoneName
-        );
+        const bone = humanoid.getNormalizedBoneNode((side + joints[j]) as VRMHumanBoneName);
         if (!bone) continue;
         const next =
-          j < 2
-            ? humanoid.getNormalizedBoneNode((side + finger + joints[j + 1]) as VRMHumanBoneName)
+          j + 1 < joints.length
+            ? humanoid.getNormalizedBoneNode((side + joints[j + 1]) as VRMHumanBoneName)
             : null;
         // The VRM ends at the distal joint. Its incoming offset estimates the tip's rest axis.
         rest.copy(next?.position ?? bone.position);
         if (rest.lengthSq() < 1e-10) rest.set(-sign, 0, 0);
-        const measured = vector(start + j, start + j + 1);
+        vector(start + j, start + j + 1, measured);
         if (measured.lengthSq() < 1e-10) continue;
         if (bone.parent)
           measured.applyQuaternion(bone.parent.getWorldQuaternion(parentWorld).invert());
         target.setFromUnitVectors(rest.normalize(), measured.normalize());
-        bone.quaternion.slerp(target, this.response(0.65));
+        bone.quaternion.slerp(target, response);
       }
     }
   }
@@ -397,47 +403,8 @@ export class VrmAvatarViewer {
    */
   private relaxFingers(side: 'right' | 'left'): void {
     const ident = new THREE.Quaternion();
-    const bones =
-      side === 'right'
-        ? [
-            VRMHumanBoneName.RightHand,
-            VRMHumanBoneName.RightThumbMetacarpal,
-            VRMHumanBoneName.RightThumbProximal,
-            VRMHumanBoneName.RightThumbDistal,
-            VRMHumanBoneName.RightIndexProximal,
-            VRMHumanBoneName.RightIndexIntermediate,
-            VRMHumanBoneName.RightIndexDistal,
-            VRMHumanBoneName.RightMiddleProximal,
-            VRMHumanBoneName.RightMiddleIntermediate,
-            VRMHumanBoneName.RightMiddleDistal,
-            VRMHumanBoneName.RightRingProximal,
-            VRMHumanBoneName.RightRingIntermediate,
-            VRMHumanBoneName.RightRingDistal,
-            VRMHumanBoneName.RightLittleProximal,
-            VRMHumanBoneName.RightLittleIntermediate,
-            VRMHumanBoneName.RightLittleDistal,
-          ]
-        : [
-            VRMHumanBoneName.LeftHand,
-            VRMHumanBoneName.LeftThumbMetacarpal,
-            VRMHumanBoneName.LeftThumbProximal,
-            VRMHumanBoneName.LeftThumbDistal,
-            VRMHumanBoneName.LeftIndexProximal,
-            VRMHumanBoneName.LeftIndexIntermediate,
-            VRMHumanBoneName.LeftIndexDistal,
-            VRMHumanBoneName.LeftMiddleProximal,
-            VRMHumanBoneName.LeftMiddleIntermediate,
-            VRMHumanBoneName.LeftMiddleDistal,
-            VRMHumanBoneName.LeftRingProximal,
-            VRMHumanBoneName.LeftRingIntermediate,
-            VRMHumanBoneName.LeftRingDistal,
-            VRMHumanBoneName.LeftLittleProximal,
-            VRMHumanBoneName.LeftLittleIntermediate,
-            VRMHumanBoneName.LeftLittleDistal,
-          ];
-
-    for (const b of bones) {
-      this.rigBoneQuat(b, ident, 0.2);
+    for (const name of HAND_BONES) {
+      this.rigBoneQuat((side + name) as VRMHumanBoneName, ident, 0.2);
     }
   }
 
@@ -501,6 +468,7 @@ export class VrmAvatarViewer {
     }
     this.overrideBones = new Set();
     this.latestLandmarks = null;
+    this.renderPending = true;
     this.applyExpressions();
   }
 
@@ -516,7 +484,26 @@ export class VrmAvatarViewer {
   }
 
   public resize(width: number, height: number): void {
+    width = Math.round(width);
+    height = Math.round(height);
     if (width <= 0 || height <= 0) return;
+    const pixelRatio = Math.min(
+      globalThis.devicePixelRatio || 1,
+      1.5,
+      Math.sqrt(MAX_DRAW_PIXELS / (width * height))
+    );
+    if (
+      this.surfaceWidth === width &&
+      this.surfaceHeight === height &&
+      this.pixelRatio === pixelRatio
+    )
+      return;
+    this.surfaceWidth = width;
+    this.surfaceHeight = height;
+    if (this.pixelRatio !== pixelRatio) {
+      this.renderer.setPixelRatio(pixelRatio);
+      this.pixelRatio = pixelRatio;
+    }
     this.camera.aspect = width / height;
     const halfFov = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
     const distance = 1.065 * Math.max(0.56 / halfFov, 0.76 / (halfFov * this.camera.aspect));
@@ -524,6 +511,7 @@ export class VrmAvatarViewer {
     this.camera.lookAt(0, 1.34, 0);
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(width, height);
+    this.renderPending = true;
   }
 
   public dispose(): void {

@@ -54,6 +54,7 @@ export class CatalogoPlayerService {
   private lastTickTime: number = 0;
   private playbackTimeMs = 0;
   private readonly previews = new WeakMap<Guia, HolisticFrameLandmarks[]>();
+  private lastPreview?: { guide: Guia; time: number; landmarks: HolisticFrameLandmarks };
   private isLoaded: boolean = false;
 
   private async publishedCatalog(): Promise<ReferenciaSenaData[]> {
@@ -111,6 +112,7 @@ export class CatalogoPlayerService {
       this.catalogo = [...guias, ...drafts];
       this.nivel = null;
       this.selectedSena = null;
+      this.lastPreview = undefined;
       this.isPlaying = false;
       this.isLoaded = true;
 
@@ -124,6 +126,7 @@ export class CatalogoPlayerService {
       this.catalogo = [];
       this.nivel = null;
       this.selectedSena = null;
+      this.lastPreview = undefined;
       this.isLoaded = false;
       this.isPlaying = false;
       console.error('[CatalogoPlayer] Error al cargar catálogo:', err);
@@ -147,6 +150,7 @@ export class CatalogoPlayerService {
   public limpiarSeleccion(): void {
     this.pause();
     this.selectedSena = null;
+    this.lastPreview = undefined;
     this.nivel = null;
     this.currentFrameIndex = 0;
     this.playbackTimeMs = 0;
@@ -211,6 +215,7 @@ export class CatalogoPlayerService {
       if (!('frames' in sena)) {
         this.isPlaying = false;
         this.selectedSena = null;
+        this.lastPreview = undefined;
         return sena;
       }
       this.selectedSena = sena;
@@ -306,6 +311,15 @@ export class CatalogoPlayerService {
       frames[this.currentFrameIndex + 1].timestamp_ms <= this.playbackTimeMs
     )
       this.currentFrameIndex++;
+    const cached = this.lastPreview;
+    if (cached?.guide === this.selectedSena && cached.time === this.playbackTimeMs) {
+      return {
+        landmarks: cached.landmarks,
+        frameIndex: this.currentFrameIndex,
+        totalFrames,
+        hasLooped,
+      };
+    }
     const currentFrame = frames[this.currentFrameIndex];
     const preview = this.previewFrames(this.selectedSena);
     const landmarks = { ...preview[this.currentFrameIndex] };
@@ -346,6 +360,7 @@ export class CatalogoPlayerService {
       }
     }
 
+    this.lastPreview = { guide: this.selectedSena, time: this.playbackTimeMs, landmarks };
     return {
       landmarks,
       frameIndex: this.currentFrameIndex,
