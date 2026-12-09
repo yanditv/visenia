@@ -16,7 +16,7 @@ La respuesta de estas rutas lleva `Cache-Control: no-store`. El CORS de la API i
 cd backend
 $env:VISENA_LAB_PIN = "<pin de la sesión>"
 uvicorn app.legacy:app --host 127.0.0.1 --port 8000
-$env:VITE_VISENA_AUTHORING = "1"; bun run --cwd frontend dev
+$env:VITE_VISENA_AUTHORING = "1"; bun run --cwd frontend/app dev
 ~~~
 
 **Docker Compose.** La composición base no publica el laboratorio: Caddy responde 404 a `/api/v1/lab/*`. Para una instalación interna suma `deploy/docker-compose.lab.yml`, que añade el servicio `lab` (`app.legacy:app` en el puerto 8001, volumen `deploy_labdata`) y monta `deploy/Caddyfile.lab`, la ruta que Caddy enviará a ese servicio.
