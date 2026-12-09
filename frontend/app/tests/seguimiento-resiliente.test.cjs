@@ -119,39 +119,6 @@ test('evaluación y anotación descartan las manos retenidas', () => {
   practica.cancelar();
 });
 
-test('el espejo dibuja la mano retenida atenuada y discontinua', () => {
-  const trazos = [];
-  const ctx = {
-    globalAlpha: 1,
-    dash: [],
-    save() {
-      this.stack = [...(this.stack ?? []), [this.globalAlpha, this.dash]];
-    },
-    restore() {
-      [this.globalAlpha, this.dash] = this.stack.pop();
-    },
-    setLineDash(d) {
-      this.dash = d;
-    },
-    clearRect() {},
-    beginPath() {},
-    moveTo() {},
-    lineTo() {},
-    arc() {},
-    fill() {},
-    stroke() {
-      trazos.push({ alpha: this.globalAlpha, dash: this.dash.length });
-    },
-  };
-  const renderer = new SkeletonRenderer({ getContext: () => ctx, width: 640, height: 480 });
-  renderer.render({ leftHand: hand(0.7) });
-  assert.ok(trazos.length > 0 && trazos.every((t) => t.alpha === 1 && t.dash === 0));
-  trazos.length = 0;
-  renderer.render({ leftHand: hand(0.7), retainedHands: { left: true } });
-  assert.ok(trazos.length > 0 && trazos.every((t) => t.alpha === 0.45 && t.dash > 0));
-  assert.equal(ctx.globalAlpha, 1);
-});
-
 test('FaceLandmarker a tasa reducida reutiliza el rostro y lo excluye de la captura', () => {
   const { v } = escenario();
   let llamadas = 0;

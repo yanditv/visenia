@@ -27,7 +27,7 @@ export interface HolisticFrameLandmarks {
   face?: LandmarkPoint[];
   blendshapes?: Record<string, number>;
   vrmPoseOverride?: Record<string, [number, number, number, number]>;
-  /** Manos proyectadas desde la última detección real durante una oclusión breve (solo visual). */
+  /** Mano proyectada desde la última detección real durante una oclusión breve. */
   retainedHands?: { left?: boolean; right?: boolean };
   /** Rostro reutilizado de una inferencia anterior (FaceLandmarker a tasa reducida). */
   retainedFace?: boolean;
@@ -57,24 +57,6 @@ export function soloDeteccionesReales(landmarks: HolisticFrameLandmarks): Holist
   }
   return limpio;
 }
-
-const ringConnections = (start: number, count: number): [number, number][] =>
-  Array.from({ length: count }, (_, idx) => [start + idx, start + ((idx + 1) % count)]);
-
-const FACE_CONTOUR_CONNECTIONS: [number, number][] = [
-  ...ringConnections(0, 20), // Labio exterior
-  ...ringConnections(20, 20), // Labio interior
-  ...ringConnections(40, 16), // Ojo izquierdo
-  ...ringConnections(56, 16), // Ojo derecho
-  [82, 83],
-  [83, 84],
-  [84, 85],
-  [85, 86], // Ceja izquierda (arco superior)
-  [90, 91],
-  [91, 92],
-  [92, 93],
-  [93, 94], // Ceja derecha (arco superior)
-];
 
 // Conexiones de mano estándar de MediaPipe (21 puntos)
 export const HAND_CONNECTIONS: [number, number][] = [
@@ -145,6 +127,16 @@ export class SkeletonRenderer {
     this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
   }
 
+  public drawTrackingArea(): void {
+    const { width, height } = this.canvas;
+    this.ctx.save();
+    this.ctx.strokeStyle = '#c5c4c9';
+    this.ctx.lineWidth = 2;
+    this.ctx.setLineDash([8, 10]);
+    this.ctx.strokeRect(0.05 * width, 0.05 * height, 0.9 * width, 0.9 * height);
+    this.ctx.restore();
+  }
+
   public render(landmarks: HolisticFrameLandmarks, colores?: ReadonlyMap<Zona, string>): void {
     this.clear();
     const w = this.canvas.width;
@@ -152,14 +144,7 @@ export class SkeletonRenderer {
 
     // 1. Renderizar Rostro (Contorno y Expresión)
     if (landmarks.face && landmarks.face.length > 0) {
-      const faceColor = colores?.get('rostro') ?? '#f472b6';
-      if (landmarks.face.length === 106) {
-        this.drawConnections(landmarks.face, FACE_CONTOUR_CONNECTIONS, faceColor, 1.2, w, h);
-        this.drawPoints(landmarks.face, faceColor, 1.8, w, h);
-        this.drawPoints(landmarks.face, faceColor, 2.6, w, h, [72, 77]);
-      } else {
-        this.drawPoints(landmarks.face, faceColor, 2.5, w, h);
-      }
+      this.drawPoints(landmarks.face, colores?.get('rostro') ?? '#f472b6', 2.5, w, h);
     }
 
     // 2. Renderizar Pose (Torso y Brazos)
@@ -171,16 +156,6 @@ export class SkeletonRenderer {
         [11, 13], // Hombro izq -> Codo izq
         [12, 14], // Hombro der -> Codo der
       ];
-      const poseIndices = [0, 11, 12, 13, 14, 15, 16];
-      const hasHips =
-        landmarks.pose[23] &&
-        landmarks.pose[24] &&
-        (landmarks.pose[23].visibility ?? 1) > 0.4 &&
-        (landmarks.pose[24].visibility ?? 1) > 0.4;
-      if (hasHips) {
-        activeConnections.push([11, 23], [12, 24], [23, 24]);
-        poseIndices.push(23, 24);
-      }
 
       const hasRightHand = !!(landmarks.rightHand && landmarks.rightHand.length === 21);
       const hasLeftHand = !!(landmarks.leftHand && landmarks.leftHand.length === 21);
@@ -194,7 +169,7 @@ export class SkeletonRenderer {
       }
 
       this.drawConnections(landmarks.pose, activeConnections, '#38bdf8', 3, w, h);
-      this.drawPoints(landmarks.pose, '#ffffff', 5, w, h, poseIndices);
+      this.drawPoints(landmarks.pose, '#ffffff', 5, w, h, [0, 11, 12, 13, 14, 15, 16]);
 
       // Conexión anatómica continua: Codo -> Muñeca real (Landmark 0 de la mano)
       // Garantiza continuidad ósea y elimina líneas diagonales cruzadas sobre el torso
@@ -207,79 +182,43 @@ export class SkeletonRenderer {
       }
     }
 
-    // 3 y 4. Renderizar manos (las retenidas por oclusión breve se atenúan y se trazan discontinuas)
-    this.drawHand(
-      landmarks.leftHand,
-      colores?.get('mano_izquierda') ?? '#5eead4',
-      colores?.get('dedos_mano_izquierda') ?? '#ffffff',
-      !!landmarks.retainedHands?.left,
-      w,
-      h
-    );
-    this.drawHand(
-      landmarks.rightHand,
-      colores?.get('mano_derecha') ?? '#5eead4',
-      colores?.get('dedos_mano_derecha') ?? '#ffffff',
-      !!landmarks.retainedHands?.right,
-      w,
-      h
-    );
-  }
-
-  private drawHand(
-    hand: LandmarkPoint[] | undefined,
-    boneColor: string,
-    jointColor: string,
-    retained: boolean,
-    w: number,
-    h: number
-  ): void {
-    if (!hand || hand.length !== 21) return;
-    this.ctx.save();
-    if (retained) {
-      this.ctx.globalAlpha = 0.45;
-      this.ctx.setLineDash?.([4, 3]);
+    // 3. Renderizar Mano Izquierda
+    if (landmarks.leftHand && landmarks.leftHand.length === 21) {
+      this.drawConnections(
+        landmarks.leftHand,
+        HAND_CONNECTIONS,
+        colores?.get('mano_izquierda') ?? '#5eead4',
+        2,
+        w,
+        h
+      );
+      this.drawPoints(
+        landmarks.leftHand,
+        colores?.get('dedos_mano_izquierda') ?? '#ffffff',
+        3.5,
+        w,
+        h
+      );
     }
-    this.drawConnections(hand, HAND_CONNECTIONS, boneColor, 2, w, h);
-    this.drawPoints(hand, jointColor, 3.5, w, h);
-    this.ctx.restore();
-  }
 
-  public drawTrackingArea(): void {
-    const { width, height } = this.canvas;
-    this.ctx.save();
-    this.ctx.strokeStyle = '#c5c4c9';
-    this.ctx.lineWidth = 2;
-    this.ctx.setLineDash([8, 10]);
-    this.ctx.strokeRect(0.05 * width, 0.05 * height, 0.9 * width, 0.9 * height);
-    this.ctx.restore();
-  }
-
-  /**
-   * Superpone una guía semitransparente de la mano de referencia sobre el espejo del usuario (RF-20).
-   */
-  public renderReferenceOverlay(
-    reference: HolisticFrameLandmarks,
-    colores?: ReadonlyMap<Zona, string>
-  ): void {
-    const w = this.canvas.width;
-    const h = this.canvas.height;
-    this.ctx.save();
-    this.ctx.globalAlpha = 0.42;
-    this.ctx.setLineDash?.([5, 4]);
-    const leftColor =
-      colores?.get('dedos_mano_izquierda') ?? colores?.get('mano_izquierda') ?? '#38bdf8';
-    const rightColor =
-      colores?.get('dedos_mano_derecha') ?? colores?.get('mano_derecha') ?? '#38bdf8';
-    if (reference.leftHand) {
-      this.drawConnections(reference.leftHand, HAND_CONNECTIONS, leftColor, 2.5, w, h);
-      this.drawPoints(reference.leftHand, leftColor, 3, w, h);
+    // 4. Renderizar Mano Derecha
+    if (landmarks.rightHand && landmarks.rightHand.length === 21) {
+      this.drawConnections(
+        landmarks.rightHand,
+        HAND_CONNECTIONS,
+        colores?.get('mano_derecha') ?? '#5eead4',
+        2,
+        w,
+        h
+      );
+      this.drawPoints(
+        landmarks.rightHand,
+        colores?.get('dedos_mano_derecha') ?? '#ffffff',
+        3.5,
+        w,
+        h
+      );
     }
-    if (reference.rightHand) {
-      this.drawConnections(reference.rightHand, HAND_CONNECTIONS, rightColor, 2.5, w, h);
-      this.drawPoints(reference.rightHand, rightColor, 3, w, h);
-    }
-    this.ctx.restore();
   }
 
   private drawDirectLine(

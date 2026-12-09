@@ -95,32 +95,3 @@ test('panel de diagnóstico renderiza FPS, latencias, cámara, estado y versione
   assert.equal(dl.children[7].textContent, 'Cámara USB HD');
   assert.equal(dl.children[11].textContent, '0.1.0 / 1.1.0');
 });
-
-test('renderReferenceOverlay dibuja guía semitransparente segmentada sobre el espejo', () => {
-  const ops = [];
-  const ctx = {
-    globalAlpha: 1,
-    strokeStyle: '',
-    fillStyle: '',
-    lineWidth: 1,
-    lineCap: '',
-    save: () => ops.push(['save', ctx.globalAlpha]),
-    restore: () => ops.push(['restore']),
-    setLineDash: (arr) => ops.push(['dash', arr]),
-    beginPath: () => {},
-    moveTo: () => {},
-    lineTo: () => {},
-    stroke: () => ops.push(['stroke', ctx.strokeStyle]),
-    arc: () => {},
-    fill: () => {},
-  };
-  const canvas = { width: 640, height: 480, getContext: () => ctx };
-  const renderer = new SkeletonRenderer(canvas);
-  const hand = Array.from({ length: 21 }, (_, i) => ({ x: 0.3 + i * 0.01, y: 0.4 }));
-  const colores = new Map([['dedos_mano_derecha', '#ef4444']]);
-  renderer.renderReferenceOverlay({ rightHand: hand }, colores);
-  assert.deepEqual(ops[0], ['save', 1]);
-  assert.deepEqual(ops[1], ['dash', [5, 4]]);
-  assert.ok(ops.some((entry) => entry[0] === 'stroke' && entry[1] === '#ef4444'));
-  assert.deepEqual(ops[ops.length - 1], ['restore']);
-});
