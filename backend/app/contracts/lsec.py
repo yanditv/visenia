@@ -44,6 +44,8 @@ class Frame(ContractModel):
     pose_world: list[Point] | None = Field(default=None, max_length=33)
     mano_izquierda: list[Point] | None = Field(default=None, max_length=21)
     mano_derecha: list[Point] | None = Field(default=None, max_length=21)
+    mano_izquierda_world: list[Point] | None = Field(default=None, max_length=21)
+    mano_derecha_world: list[Point] | None = Field(default=None, max_length=21)
     rostro: list[Point] | None = Field(default=None, max_length=478)
     blendshapes_rostro: dict[str, Coefficient] | None = Field(default=None, max_length=64)
     vrm_pose_override: (
@@ -57,6 +59,8 @@ class Frame(ContractModel):
             ("pose_world", 33),
             ("mano_izquierda", 21),
             ("mano_derecha", 21),
+            ("mano_izquierda_world", 21),
+            ("mano_derecha_world", 21),
         ):
             points = getattr(self, name)
             if points and len(points) != count:

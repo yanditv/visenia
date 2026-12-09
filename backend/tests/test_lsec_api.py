@@ -374,6 +374,9 @@ def test_templates_preserve_annotation_frames_and_segment_input(client, monkeypa
     draft = record("ref-hola")
     for frame in draft["referencia"]["frames"]:
         frame["image_aspect"] = 640 / 480
+        frame["mano_derecha_world"] = [
+            {"x": p["x"] - 0.4, "y": p["y"] - 0.33, "z": p["z"]} for p in frame["mano_derecha"]
+        ]
     pack(package, draft)
     monkeypatch.setenv("VISENA_LSEC_DRAFTS", str(package))
     template = api.get("/api/v1/lsec/plantillas/ref-hola").json()
@@ -391,9 +394,16 @@ def test_templates_preserve_annotation_frames_and_segment_input(client, monkeypa
     assert rank["candidatas"][0]["id_referencia"] == "ref-hola"
     for frame in take["frames"]:
         frame.pop("mano_derecha")
+        frame.pop("mano_derecha_world")
     assert (
         api.post("/api/v1/lsec/segmentaciones", json=take).json()["estado"] == "datos_insuficientes"
     )
+
+    pub_path = tmp_path / "catalogo.json"
+    monkeypatch.setattr(lsec_catalog, "DEFAULT_CATALOG", pub_path)
+    pack(pub_path, draft)
+    published = api.get("/api/v1/lsec/referencias").json()
+    assert len(published[0]["frames"][0]["mano_derecha_world"]) == 21
 
 
 def test_typescript_engine_matches_http_verdict_and_distances(client):

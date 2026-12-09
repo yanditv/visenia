@@ -198,6 +198,16 @@
           "type": "array",
           "items": { "$ref": "#/$defs/Punto3D" }
         },
+        "mano_derecha_world": {
+          "description": "Opcional: 21 landmarks métricos 3D de mano derecha para articulación VRM sin distorsión por escorzo",
+          "type": "array",
+          "items": { "$ref": "#/$defs/Punto3D" }
+        },
+        "mano_izquierda_world": {
+          "description": "Opcional: 21 landmarks métricos 3D de mano izquierda para articulación VRM sin distorsión por escorzo",
+          "type": "array",
+          "items": { "$ref": "#/$defs/Punto3D" }
+        },
         "blendshapes_rostro": {
           "description": "Mapa de coeficientes ARKit/MediaPipe (0.0 a 1.0) para animar Shape Keys de VRoid/Blender y evaluar prosoponema",
           "type": "object",

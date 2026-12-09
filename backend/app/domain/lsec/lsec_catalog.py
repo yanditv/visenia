@@ -112,7 +112,14 @@ def load_reference_record(record, kind: Literal["published", "draft"]):
                 raise ValueError("El cuaternión del avatar no puede ser nulo.")
             if any(
                 getattr(frame, key) == []
-                for key in ("pose", "pose_world", "mano_derecha", "mano_izquierda")
+                for key in (
+                    "pose",
+                    "pose_world",
+                    "mano_derecha",
+                    "mano_izquierda",
+                    "mano_derecha_world",
+                    "mano_izquierda_world",
+                )
             ):
                 raise ValueError("Omita las pistas ausentes en una referencia para el reproductor.")
         facial = data["parametros_fonologicos"]["prosoponema_no_manual"]

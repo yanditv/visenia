@@ -7,6 +7,8 @@ export type FrameCaptura = {
   pose_world?: Punto[];
   mano_izquierda?: Punto[];
   mano_derecha?: Punto[];
+  mano_izquierda_world?: Punto[];
+  mano_derecha_world?: Punto[];
   rostro?: Punto[];
   blendshapes_rostro?: Record<string, number>;
   vrm_pose_override?: Record<string, [number, number, number, number]> | null;

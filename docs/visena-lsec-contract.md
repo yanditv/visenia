@@ -17,7 +17,7 @@ El quiosco usa las rutas de cálculo. Se procesan en memoria y las respuestas PO
 
 ## Captura
 
-Una toma incluye schema_version con valor 1.1.0, ancho, alto y frames. Cada cuadro contiene frame_idx, timestamp_ms y pistas opcionales de pose (33 puntos), mano_derecha y mano_izquierda (21 puntos), pose_world y blendshapes_rostro. Las coordenadas son las que entrega MediaPipe antes del efecto de espejo.
+Una toma incluye schema_version con valor 1.1.0, ancho, alto y frames. Cada cuadro contiene frame_idx, timestamp_ms y pistas opcionales de pose (33 puntos), mano_derecha y mano_izquierda (21 puntos), pose_world y blendshapes_rostro. Opcionalmente incluye mano_derecha_world y mano_izquierda_world (21 puntos métricos 3D cada una) para articular el avatar; no intervienen en la puntuación ni en la segmentación. Las coordenadas son las que entrega MediaPipe antes del efecto de espejo.
 
 Los índices empiezan en cero y los tiempos crecen estrictamente. Se admiten de 4 a 300 cuadros en hasta 20 segundos y cuerpos de hasta 10 MiB. La segmentación usa extremos inclusivos. Con segmentar=true, envía la captura completa sin una segmentación previa. Para enviar un segmento explícito, usa segmentar=false.
 
