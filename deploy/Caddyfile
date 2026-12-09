@@ -4,6 +4,13 @@
 }
 
 (visenia) {
+	# Laboratorio LOPDP: docker-compose.lab.yml monta aquí su ruta. Sin ese archivo la ruta no
+	# se publica y responde 404 (el laboratorio guarda datos de participantes).
+	import /etc/caddy/lab/*
+	handle /api/v1/lab/* {
+		respond 404
+	}
+
 	# Proxy para API backend FastAPI
 	handle /api/* {
 		reverse_proxy api:8000

@@ -33,6 +33,7 @@ frontend/
       progreso/              # misión, puntos e insignia en memoria
       interfaz/              # navegación, iconos y ciclo de vida del quiosco
       anotador/              # anotación y descarga de referencias
+      investigacion/         # modo investigación y anotación ciega LOPDP
       preferencias/          # tamaño de texto, contraste y mano dominante
       camera/ vision/ render/ avatar/  # servicios multimedia
       styles/                # Tailwind, tokens y estilos por pantalla
@@ -42,7 +43,7 @@ frontend/
 contracts/
   schemas/                   # JSON Schema de referencia y ejecución 1.1.0
   typescript/                # cliente HTTP, tipos, motor local y verificador
-deploy/                      # Docker Compose, Caddy y configuración local
+deploy/                      # Docker Compose, Caddy, laboratorio (docker-compose.lab.yml) y configuración local
 docs/                        # proyecto, API y fuentes
 ~~~
 

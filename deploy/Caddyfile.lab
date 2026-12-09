@@ -1,0 +1,5 @@
+# Solo con docker-compose.lab.yml. El laboratorio guarda datos de participantes:
+# publícalo únicamente en una red interna con control de acceso.
+handle /api/v1/lab/* {
+	reverse_proxy lab:8001
+}
