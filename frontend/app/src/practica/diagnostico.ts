@@ -1,3 +1,5 @@
+import { diagnosticoMensajes as m } from '../../i18n/es-EC/mensajes';
+
 export interface DatosDiagnostico {
   fps: number;
   capturaMs: number;
@@ -18,17 +20,17 @@ export function renderDiagnostico(container: HTMLElement, datos: DatosDiagnostic
   lista.className = 'diagnostico-grid';
 
   const filas: Array<[string, string]> = [
-    ['FPS', `${datos.fps}`],
-    ['Captura / Render', `${datos.capturaMs.toFixed(1)} ms / ${datos.renderMs.toFixed(1)} ms`],
+    [m.fps, `${datos.fps}`],
+    [m.capturaRender, `${datos.capturaMs.toFixed(1)} ms / ${datos.renderMs.toFixed(1)} ms`],
     [
-      'Motor / Veredicto',
+      m.motorVeredicto,
       datos.veredictoMs !== null
         ? `${datos.motorMs.toFixed(1)} ms / ${datos.veredictoMs.toFixed(0)} ms`
         : `${datos.motorMs.toFixed(1)} ms`,
     ],
-    ['Cámara activa', datos.camaraActiva],
-    ['Estado', datos.estadoSesion],
-    ['App / Catálogo', `${datos.versionApp} / ${datos.versionCatalogo}`],
+    [m.camaraActiva, datos.camaraActiva],
+    [m.estado, datos.estadoSesion],
+    [m.versiones, `${datos.versionApp} / ${datos.versionCatalogo}`],
   ];
 
   for (const [clave, valor] of filas) {

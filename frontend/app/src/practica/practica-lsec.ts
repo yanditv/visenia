@@ -9,6 +9,7 @@ import type {
   Zona,
 } from '../../../../contracts/typescript/visena-lsec.types';
 import type { VistaResultado } from './resultado';
+import { evaluacionMensajes } from '../../i18n/es-EC/mensajes';
 import { construirResumenSemaforo } from './semaforo';
 import { soloDeteccionesReales, type HolisticFrameLandmarks } from '../render/skeleton-renderer';
 import type { CapturaEvaluada } from '../investigacion/laboratorio-panel';
@@ -391,10 +392,8 @@ export class PracticaLsec {
         texto = `Sugerencia experimental: ${r.candidatas[0].glosa}. ` + texto;
       }
       if (r.estado === 'sin_calibracion' && !r.similitud && !('ejecucion' in r && r.ejecucion))
-        texto =
-          'Esta seña aún no tiene calibración para dar un veredicto. Puedes practicarla con la guía.';
-      if (sinRed && r.estado !== 'sin_calibracion')
-        texto += ' Evaluado en este dispositivo, sin conexión.';
+        texto = evaluacionMensajes.sinCalibracion;
+      if (sinRed && r.estado !== 'sin_calibracion') texto += ' ' + evaluacionMensajes.sinRed;
       if (r.estado === 'sin_referencias')
         texto = 'No hay plantillas disponibles para reconocer esta toma.';
       if (r.estado === 'sin_coincidencia')

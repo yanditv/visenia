@@ -84,6 +84,19 @@ export const mensajes = {
   ) =>
     `Ubicación: ${ubicacion} • Movimiento: ${movimiento} • Forma: ${forma} • Palma: ${palma} • Expresión: ${expresion ? 'requerida' : 'neutra'}`,
 };
+export const diagnosticoMensajes = {
+  fps: 'FPS',
+  capturaRender: 'Captura / Render',
+  motorVeredicto: 'Motor / Veredicto',
+  camaraActiva: 'Cámara activa',
+  estado: 'Estado',
+  versiones: 'App / Catálogo',
+};
+export const evaluacionMensajes = {
+  sinCalibracion:
+    'Esta seña aún no tiene calibración para dar un veredicto. Puedes practicarla con la guía.',
+  sinRed: 'Evaluado en este dispositivo, sin conexión.',
+};
 export const camaraMensajes = {
   predeterminada: 'Cámara predeterminada',
 };
