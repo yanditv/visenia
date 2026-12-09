@@ -84,6 +84,12 @@ export const mensajes = {
   ) =>
     `Ubicación: ${ubicacion} • Movimiento: ${movimiento} • Forma: ${forma} • Palma: ${palma} • Expresión: ${expresion ? 'requerida' : 'neutra'}`,
 };
+export const avatarCulturalMensajes = {
+  culturas: { afroecuatoriana: 'Afroecuatoriana', kichwa: 'Kichwa' },
+  generos: { hombre: 'Hombre', mujer: 'Mujer' },
+  opcion: (cultura: string, genero: string) => `${cultura} · ${genero}`,
+  cambiando: (nombre: string) => `Cargando avatar ${nombre}…`,
+};
 export const progresoMensajes = {
   resumen: (nombre: string, xp: number, estrellas: number) =>
     `${nombre} · ${xp} XP · ★ ${estrellas}`,

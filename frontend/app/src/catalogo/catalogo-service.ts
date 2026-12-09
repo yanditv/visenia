@@ -18,6 +18,24 @@ import {
 import { HolisticFrameLandmarks, LandmarkPoint } from '../render/skeleton-renderer';
 
 export type Nivel = ReferenciaSenaData | CatalogoLsec['referencias'][number];
+
+/** Duración máxima de la transición al reiniciar el bucle de demostración. */
+export const LOOP_BLEND_MS = 200;
+/** La transición nunca ocupa más de esta fracción del segmento (clips cortos). */
+const LOOP_BLEND_MAX_FRACTION = 0.15;
+/** Un hueco de detección de mano de hasta este tiempo se puentea solo en la reproducción. */
+const HAND_BRIDGE_MAX_MS = 300;
+
+const POINT_KEYS = [
+  'pose',
+  'poseWorld',
+  'rightHand',
+  'leftHand',
+  'rightHandWorld',
+  'leftHandWorld',
+  'face',
+] as const;
+const HAND_KEYS = ['rightHand', 'leftHand', 'rightHandWorld', 'leftHandWorld'] as const;
 type Guia = Pick<
   ReferenciaSenaData,
   'id' | 'glosa' | 'frames' | 'segmentacion' | 'mano_dominante'
@@ -34,6 +52,66 @@ function interpolatePoints(a: LandmarkPoint[], b: LandmarkPoint[], t: number): L
     z: (p.z ?? 0) + ((b[i].z ?? 0) - (p.z ?? 0)) * t,
     visibility: Math.min(p.visibility ?? 1, b[i].visibility ?? 1),
   }));
+}
+
+/**
+ * Spline Catmull-Rom uniforme entre p1 y p2. Si falta un vecino (borde del segmento o pista
+ * ausente), se extrapola linealmente: con datos lineales el resultado es idéntico al lerp.
+ */
+export function catmullRomPoints(
+  p0: LandmarkPoint[] | undefined,
+  p1: LandmarkPoint[],
+  p2: LandmarkPoint[],
+  p3: LandmarkPoint[] | undefined,
+  t: number
+): LandmarkPoint[] {
+  const prev = p0 && p0.length === p1.length ? p0 : null;
+  const following = p3 && p3.length === p2.length ? p3 : null;
+  const t2 = t * t;
+  const t3 = t2 * t;
+  const spline = (a: number, b: number, c: number, d: number) =>
+    0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (3 * b - a - 3 * c + d) * t3);
+  return p1.map((b, i) => {
+    const c = p2[i];
+    const a = prev?.[i];
+    const d = following?.[i];
+    const axis = (key: 'x' | 'y' | 'z') => {
+      const vb = b[key] ?? 0;
+      const vc = c[key] ?? 0;
+      const va = a ? (a[key] ?? 0) : 2 * vb - vc;
+      const vd = d ? (d[key] ?? 0) : 2 * vc - vb;
+      return spline(va, vb, vc, vd);
+    };
+    return {
+      x: axis('x'),
+      y: axis('y'),
+      z: axis('z'),
+      visibility: Math.min(b.visibility ?? 1, c.visibility ?? 1),
+    };
+  });
+}
+
+/** Mezcla `target` hacia `toward` con peso 0..1 (puntos y blendshapes) sin mutar el original. */
+function blendLandmarks(
+  target: HolisticFrameLandmarks,
+  toward: HolisticFrameLandmarks,
+  weight: number
+): HolisticFrameLandmarks {
+  if (weight <= 0) return target;
+  const result: HolisticFrameLandmarks = { ...target };
+  for (const key of POINT_KEYS) {
+    const a = target[key];
+    const b = toward[key];
+    if (a && b && a.length === b.length) result[key] = interpolatePoints(a, b, weight);
+  }
+  if (target.blendshapes && toward.blendshapes) {
+    result.blendshapes = { ...target.blendshapes };
+    for (const [name, value] of Object.entries(toward.blendshapes)) {
+      const a = result.blendshapes[name] ?? 0;
+      result.blendshapes[name] = a + (value - a) * weight;
+    }
+  }
+  return result;
 }
 
 async function leerCatalogo(response: Response): Promise<ReferenciaSenaData[]> {
@@ -54,7 +132,12 @@ export class CatalogoPlayerService {
   private lastTickTime: number = 0;
   private playbackTimeMs = 0;
   private readonly previews = new WeakMap<Guia, HolisticFrameLandmarks[]>();
-  private lastPreview?: { guide: Guia; time: number; landmarks: HolisticFrameLandmarks };
+  private lastPreview?: {
+    guide: Guia;
+    time: number;
+    playing: boolean;
+    landmarks: HolisticFrameLandmarks;
+  };
   private isLoaded: boolean = false;
 
   private async publishedCatalog(): Promise<ReferenciaSenaData[]> {
@@ -312,7 +395,11 @@ export class CatalogoPlayerService {
     )
       this.currentFrameIndex++;
     const cached = this.lastPreview;
-    if (cached?.guide === this.selectedSena && cached.time === this.playbackTimeMs) {
+    if (
+      cached?.guide === this.selectedSena &&
+      cached.time === this.playbackTimeMs &&
+      cached.playing === this.isPlaying
+    ) {
       return {
         landmarks: cached.landmarks,
         frameIndex: this.currentFrameIndex,
@@ -331,11 +418,14 @@ export class CatalogoPlayerService {
         Math.max(0, (this.playbackTimeMs - currentFrame.timestamp_ms) / span)
       );
       const following = preview[Math.min(end, this.currentFrameIndex + 1)];
-      for (const key of ['pose', 'poseWorld', 'rightHand', 'leftHand'] as const) {
+      // Vecinos para la spline Catmull-Rom (i-1, i, i+1, i+2), sin salir del segmento.
+      const before = this.currentFrameIndex > start ? preview[this.currentFrameIndex - 1] : null;
+      const after = this.currentFrameIndex + 2 <= end ? preview[this.currentFrameIndex + 2] : null;
+      for (const key of POINT_KEYS) {
         const points = landmarks[key],
           nextPoints = following[key];
         if (points && nextPoints && points.length === nextPoints.length)
-          landmarks[key] = interpolatePoints(points, nextPoints, alpha);
+          landmarks[key] = catmullRomPoints(before?.[key], points, nextPoints, after?.[key], alpha);
       }
       if (landmarks.blendshapes && following.blendshapes) {
         landmarks.blendshapes = { ...landmarks.blendshapes };
@@ -360,9 +450,24 @@ export class CatalogoPlayerService {
       }
     }
 
-    this.lastPreview = { guide: this.selectedSena, time: this.playbackTimeMs, landmarks };
+    // Transición suave del bucle: en la cola del ciclo la pose converge al primer cuadro del
+    // segmento, de modo que al reiniciar no hay salto (el sobrante del bucle queda intacto).
+    let salida = landmarks;
+    const blendMs = Math.min(LOOP_BLEND_MS, duration * LOOP_BLEND_MAX_FRACTION);
+    const tail = firstTime + duration - this.playbackTimeMs;
+    if (this.isPlaying && end > start && tail < blendMs) {
+      const linear = 1 - Math.max(0, tail) / blendMs;
+      salida = blendLandmarks(landmarks, preview[start], linear * linear * (3 - 2 * linear));
+    }
+
+    this.lastPreview = {
+      guide: this.selectedSena,
+      time: this.playbackTimeMs,
+      playing: this.isPlaying,
+      landmarks: salida,
+    };
     return {
-      landmarks,
+      landmarks: salida,
       frameIndex: this.currentFrameIndex,
       totalFrames,
       hasLooped,
@@ -375,7 +480,7 @@ export class CatalogoPlayerService {
     const preview = guide.frames.map((f) => this.mapFrameToLandmarks(f));
     const [start, end] = this.getSegmentBounds(guide);
     // Interpolate brief internal tracking gaps for playback only. Never extend beyond evidence.
-    for (const side of ['leftHand', 'rightHand'] as const) {
+    for (const side of HAND_KEYS) {
       let last = -1;
       for (let i = start; i <= end; i++) {
         const hand = preview[i][side];
@@ -383,7 +488,7 @@ export class CatalogoPlayerService {
         if (last >= 0 && i > last + 1) {
           const t0 = guide.frames[last].timestamp_ms;
           const span = guide.frames[i].timestamp_ms - t0;
-          if (span <= 250) {
+          if (span <= HAND_BRIDGE_MAX_MS) {
             for (let j = last + 1; j < i; j++) {
               preview[j][side] = interpolatePoints(
                 preview[last][side]!,
@@ -442,6 +547,24 @@ export class CatalogoPlayerService {
 
     if (frame.mano_izquierda) {
       result.leftHand = frame.mano_izquierda.map((p) => ({
+        x: p.x,
+        y: p.y,
+        z: p.z,
+        visibility: 1.0,
+      }));
+    }
+
+    if (frame.mano_derecha_world) {
+      result.rightHandWorld = frame.mano_derecha_world.map((p) => ({
+        x: p.x,
+        y: p.y,
+        z: p.z,
+        visibility: 1.0,
+      }));
+    }
+
+    if (frame.mano_izquierda_world) {
+      result.leftHandWorld = frame.mano_izquierda_world.map((p) => ({
         x: p.x,
         y: p.y,
         z: p.z,

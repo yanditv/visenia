@@ -18,6 +18,8 @@ export interface FrameCapturaSchema {
   pose_world?: Array<{ x: number; y: number; z: number; visibility?: number }>;
   mano_derecha?: Array<{ x: number; y: number; z: number }>;
   mano_izquierda?: Array<{ x: number; y: number; z: number }>;
+  mano_derecha_world?: Array<{ x: number; y: number; z: number }>;
+  mano_izquierda_world?: Array<{ x: number; y: number; z: number }>;
   blendshapes_rostro?: Record<string, number>;
   vrm_pose_override?: Record<string, [number, number, number, number]> | null;
 }
@@ -195,7 +197,14 @@ export function validateReference(value: unknown): asserts value is ReferenciaSe
     if (frame.frame_idx !== i || (i > 0 && frame.timestamp_ms <= frames[i - 1].timestamp_ms))
       fail(`frames[${i}].tiempo`);
     const legacy = isLegacyDemoHand(frame.mano_derecha) || isLegacyDemoHand(frame.mano_izquierda);
-    for (const key of ['pose', 'pose_world', 'mano_derecha', 'mano_izquierda'] as const) {
+    for (const key of [
+      'pose',
+      'pose_world',
+      'mano_derecha',
+      'mano_izquierda',
+      'mano_derecha_world',
+      'mano_izquierda_world',
+    ] as const) {
       const points = frame[key];
       const count = key.startsWith('mano') ? 21 : 33;
       if (points && points.length !== count && !(legacy && count === 33 && points.length === 17))
@@ -297,6 +306,22 @@ export class AnnotationService {
 
     if (landmarks.leftHand && landmarks.leftHand.length === 21) {
       frame.mano_izquierda = landmarks.leftHand.map((pt) => ({
+        x: Math.round(pt.x * 1000) / 1000,
+        y: Math.round(pt.y * 1000) / 1000,
+        z: Math.round((pt.z ?? 0) * 1000) / 1000,
+      }));
+    }
+
+    if (landmarks.rightHandWorld && landmarks.rightHandWorld.length === 21) {
+      frame.mano_derecha_world = landmarks.rightHandWorld.map((pt) => ({
+        x: Math.round(pt.x * 1000) / 1000,
+        y: Math.round(pt.y * 1000) / 1000,
+        z: Math.round((pt.z ?? 0) * 1000) / 1000,
+      }));
+    }
+
+    if (landmarks.leftHandWorld && landmarks.leftHandWorld.length === 21) {
+      frame.mano_izquierda_world = landmarks.leftHandWorld.map((pt) => ({
         x: Math.round(pt.x * 1000) / 1000,
         y: Math.round(pt.y * 1000) / 1000,
         z: Math.round((pt.z ?? 0) * 1000) / 1000,

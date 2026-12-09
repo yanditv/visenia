@@ -1,12 +1,12 @@
 /**
- * Carga y control del Avatar VRM con Three.js (RF-42)
+ * Carga y control del Avatar VRM con Three.js (RF-42, ADR-002)
  *
  * Retargeting directo sobre el humanoide normalizado, con coordenadas de captura coherentes.
  * Mapea:
  * - Pose superior (torso, hombros, codos, muñecas) desde pose_world + pose 2D
  * - Dedos (21 landmarks por mano -> 15 articulaciones VRM) y orientación de muñeca (HandSolver)
  * - Blendshapes faciales para expresiones prosoponémicas
- * - Prioridad para vrm_pose_override
+ * - Prioridad para vrm_pose_override (ADR-002)
  *
  * Dependencias: three, @pixiv/three-vrm, kalidokit
  */
@@ -14,23 +14,24 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { VRM, VRMLoaderPlugin, VRMUtils, VRMHumanBoneName } from '@pixiv/three-vrm';
 import { HolisticFrameLandmarks, LandmarkPoint } from '../render/skeleton-renderer';
+import { LandmarkSmoother } from './one-euro';
 
 /** Ruta pública del modelo VRM del proyecto */
-export const VRM_MODEL_URL = '/models/visenia.vrm';
+export const VRM_MODEL_URL = '/models/ModeloPRUEBAV3.0.vrm';
 
+/** Tope de píxeles dibujados: una pantalla grande no multiplica el costo de GPU. */
 const MAX_DRAW_PIXELS = 1_000_000;
-const FINGER_CHAINS = [
-  [1, ['ThumbMetacarpal', 'ThumbProximal', 'ThumbDistal']],
-  [5, ['IndexProximal', 'IndexIntermediate', 'IndexDistal']],
-  [9, ['MiddleProximal', 'MiddleIntermediate', 'MiddleDistal']],
-  [13, ['RingProximal', 'RingIntermediate', 'RingDistal']],
-  [17, ['LittleProximal', 'LittleIntermediate', 'LittleDistal']],
-] as const;
-const HAND_BONES = ['Hand', ...FINGER_CHAINS.flatMap(([, joints]) => joints)];
 
 export interface VrmAvatarConfig {
   /** Contenedor HTML donde se montará el canvas Three.js */
   container: HTMLElement;
+}
+
+interface ContactAnchor {
+  point: LandmarkPoint;
+  offset: THREE.Vector3;
+  depthCorrection: number;
+  weight: number;
 }
 
 export class VrmAvatarViewer {
@@ -38,6 +39,14 @@ export class VrmAvatarViewer {
   private camera: THREE.PerspectiveCamera;
   private renderer: THREE.WebGLRenderer;
   private currentVrm: VRM | null = null;
+  private mouthHasBindings = true;
+  private jawAssist = 0;
+  private waistHeight = 1;
+  private torsoHeight = 0.6;
+  private framingBones: THREE.Object3D[] = [];
+  private framingPoint = new THREE.Vector3();
+  private lastHandAt = { leftHand: -Infinity, rightHand: -Infinity };
+  private handRetained = false;
   private clock: THREE.Clock;
   private isAnimating: boolean = false;
   private animationFrame: number | null = null;
@@ -47,20 +56,24 @@ export class VrmAvatarViewer {
   private surfaceWidth = 0;
   private surfaceHeight = 0;
   private pixelRatio = 1;
+  /** `false` = Modo Guía (cuadro retenido hasta que cambie); `true` = Reflejo en vivo. */
+  private mirrored = true;
 
   private overrideBones = new Set<string>();
   private frameScale = 1;
-  private mirrored = true;
 
   // Estado dinámico de landmarks recibidos
   private latestLandmarks: HolisticFrameLandmarks | null = null;
+  /** Instante de captura del último cuadro en vivo; undefined en Modo Guía (sin filtrar). */
+  private latestCaptureTime: number | undefined = undefined;
+  private smoother = new LandmarkSmoother();
 
   constructor(config: VrmAvatarConfig) {
     this.container = config.container;
     const w = this.container.clientWidth || 400;
     const h = this.container.clientHeight || 600;
 
-    // 1. El fondo se dibuja en el contenedor del canvas.
+    // 1. El fondo se dibuja en el contenedor (CSS), por eso la escena es transparente
     this.scene = new THREE.Scene();
 
     // 2. Cámara enfocando busto, cabeza y brazos (campo visual calibrado para lengua de señas)
@@ -120,6 +133,8 @@ export class VrmAvatarViewer {
           VRMUtils.removeUnnecessaryVertices(gltf.scene);
           VRMUtils.removeUnnecessaryJoints(gltf.scene);
           vrm.scene.rotation.y = 0;
+          this.centerModel(vrm);
+          this.sanitizeMaterials(vrm);
 
           if (this.currentVrm) {
             this.scene.remove(this.currentVrm.scene);
@@ -127,8 +142,26 @@ export class VrmAvatarViewer {
           }
 
           this.currentVrm = vrm;
-          this.scene.add(vrm.scene);
           this.renderPending = true;
+          const expressions = gltf.parser.json.extensions?.VRMC_vrm?.expressions?.preset;
+          this.mouthHasBindings =
+            vrm.meta?.metaVersion !== '1' || (expressions?.aa?.morphTargetBinds?.length ?? 0) > 0;
+          // En el V3, aa forma los labios y el hueso mueve el arco dental y el labio inferior.
+          const jawRange = gltf.parser.json.asset.extras?.viseniaJawOpenRadians;
+          this.jawAssist = Number.isFinite(jawRange) ? THREE.MathUtils.clamp(jawRange, 0, 0.5) : 0;
+          this.scene.add(vrm.scene);
+          const waist = vrm.humanoid.getRawBoneNode('spine')!;
+          const head = vrm.humanoid.getRawBoneNode('head')!;
+          this.waistHeight = waist.getWorldPosition(new THREE.Vector3()).y;
+          this.torsoHeight = head.getWorldPosition(new THREE.Vector3()).y - this.waistHeight;
+          this.framingBones = Object.values(VRMHumanBoneName)
+            .filter((name) => /Hand$|Distal$|LowerArm$/.test(name))
+            .map((name) => vrm.humanoid.getRawBoneNode(name))
+            .filter((bone): bone is THREE.Object3D => bone !== null);
+          this.renderer.clippingPlanes = [
+            new THREE.Plane(new THREE.Vector3(0, 1, 0), -this.waistHeight),
+          ];
+          this.resize(this.container.clientWidth, this.container.clientHeight);
 
           console.log('[VrmAvatarViewer] ✓ Modelo VRM cargado:', url);
           resolve(vrm);
@@ -147,65 +180,183 @@ export class VrmAvatarViewer {
     });
   }
 
-  /**
-   * Actualiza los landmarks activos para retargeting en el siguiente frame.
-   */
-  public updatePose(landmarks: HolisticFrameLandmarks, mirrored = true): void {
-    if (this.latestLandmarks !== landmarks || this.mirrored !== mirrored) this.renderPending = true;
-    this.mirrored = mirrored;
-    this.latestLandmarks = landmarks;
+  private centerModel(vrm: VRM): void {
+    const hips = vrm.humanoid.getRawBoneNode('hips');
+    if (!hips) return;
+    const position = hips.getWorldPosition(new THREE.Vector3());
+    // Las exportaciones pueden conservar un desplazamiento del editor.
+    vrm.scene.position.x -= position.x;
+    vrm.scene.position.z -= position.z;
+    vrm.scene.updateMatrixWorld(true);
   }
 
   /**
-   * Inicia el bucle de renderizado Three.js.
+   * Corrige materiales sólidos exportados con alphaMode=BLEND y recorta córneas sin transmisión,
+   * preservando transparencia suave en cejas, pestañas y tarjetas de cabello.
    */
-  public start(): void {
+  private sanitizeMaterials(vrm: Pick<VRM, 'scene'>): void {
+    vrm.scene.traverse((node) => {
+      if (!(node instanceof THREE.Mesh)) return;
+      const materials = Array.isArray(node.material) ? node.material : [node.material];
+      for (const mat of materials) {
+        if (!mat) continue;
+        const name = mat.name ?? '';
+        if (/(eyebrow|eyelash|afro|ponytail)/i.test(name)) continue;
+        if (/teeth/i.test(name)) {
+          mat.alphaTest = 0.5;
+          mat.transparent = false;
+          mat.depthWrite = true;
+          mat.needsUpdate = true;
+          continue;
+        }
+        if (/high-poly/i.test(name)) {
+          mat.side = THREE.FrontSide;
+          const physical = mat as THREE.MeshPhysicalMaterial;
+          if (!(physical.transmission > 0)) {
+            mat.alphaTest = 0.5;
+            mat.transparent = false;
+            mat.depthWrite = true;
+          }
+          mat.needsUpdate = true;
+          continue;
+        }
+        if (mat.transparent) {
+          mat.transparent = false;
+          mat.depthWrite = true;
+          mat.alphaTest = 0;
+          mat.needsUpdate = true;
+        }
+      }
+    });
+  }
+
+  /**
+   * Actualiza los landmarks activos para retargeting en el siguiente frame.
+   */
+  public updatePose(landmarks: HolisticFrameLandmarks, modo: boolean | number = true): void {
+    // `false` = Modo Guía (referencia ya interpolada, sin filtrar); un número es el instante de
+    // captura del Reflejo en vivo, que habilita retención de manos y filtro One-Euro.
+    const captureTime = typeof modo === 'number' ? modo : undefined;
+    const mirrored = modo !== false;
+    if (this.latestLandmarks !== landmarks || this.mirrored !== mirrored) this.renderPending = true;
+    this.mirrored = mirrored;
+    // Una pérdida breve del detector de manos no debe abrir los dedos entre dos cuadros.
+    this.handRetained = false;
+    if (captureTime !== undefined && landmarks.pose) {
+      const previous = this.latestLandmarks;
+      for (const side of ['leftHand', 'rightHand'] as const) {
+        const world = side === 'leftHand' ? 'leftHandWorld' : 'rightHandWorld';
+        if (landmarks[side]) this.lastHandAt[side] = captureTime;
+        else if (previous?.[side]?.length === 21) {
+          const index = side === 'leftHand' ? 15 : 16;
+          const from = previous.pose?.[index],
+            to = landmarks.pose?.[index];
+          const age = captureTime - this.lastHandAt[side];
+          if (age < 0 || age > 200) continue;
+          const aspect = landmarks.imageAspect ?? 1;
+          const distance = (a: LandmarkPoint, b: LandmarkPoint) =>
+            Math.hypot((a.x - b.x) * aspect, a.y - b.y);
+          const wrist = previous[side][0];
+          const palmLength = distance(wrist, previous[side][9]);
+          if (to && (to.x < 0 || to.x > 1 || to.y < 0 || to.y > 1)) continue;
+          if (
+            age > 100 &&
+            (!from ||
+              !to ||
+              (from.visibility ?? 1) < 0.6 ||
+              (to.visibility ?? 1) < 0.6 ||
+              palmLength < 0.01 ||
+              distance(from, wrist) > palmLength ||
+              distance(from, to) > palmLength)
+          )
+            continue;
+          const retained =
+            from && to && (from.visibility ?? 1) > 0.25 && (to.visibility ?? 1) > 0.25
+              ? previous[side].map((p) => ({
+                  ...p,
+                  x: p.x + (to.x - from.x),
+                  y: p.y + (to.y - from.y),
+                }))
+              : previous[side];
+          landmarks = { ...landmarks, [side]: retained, [world]: previous[world] };
+          this.handRetained = true;
+        }
+      }
+    }
+    this.latestLandmarks = landmarks;
+    if (captureTime === undefined && this.latestCaptureTime !== undefined) this.smoother?.reset();
+    this.latestCaptureTime = captureTime;
+  }
+
+  /**
+   * Landmarks que alimentan la cinemática: en Reflejo en vivo pasan por el filtro One-Euro;
+   * en Modo Guía (referencia ya interpolada) se usan tal cual. vrm_pose_override no se altera.
+   */
+  private kinematicInput(landmarks: HolisticFrameLandmarks): HolisticFrameLandmarks {
+    if (this.latestCaptureTime === undefined || !this.smoother) return landmarks;
+    return this.smoother.filter(landmarks, this.latestCaptureTime);
+  }
+
+  /**
+   * Inicia el renderizado Three.js. Con `externalLoop` no programa su propio
+   * requestAnimationFrame: el orquestador llama a `renderFrame()` en su bucle maestro, de modo que
+   * detección, espejo 2D y avatar 3D avanzan en el mismo cuadro sin dos colas compitiendo.
+   */
+  public start(options: { externalLoop?: boolean } = {}): void {
     if (this.isAnimating) return;
     this.isAnimating = true;
     this.renderPending = true;
     this.clock.start();
+    if (options.externalLoop) return;
 
-    // A 120/144 Hz screen need not submit duplicate GPU work for 15–30 Hz source motion.
+    // Una pantalla de 120/144 Hz no necesita duplicar trabajo de GPU para un movimiento de 15–30 Hz.
     let nextDraw = 0;
     const animate = (now = 0) => {
       if (!this.isAnimating) return;
       this.animationFrame = requestAnimationFrame(animate);
-
       if (now > 0) {
         if (now + 0.5 < nextDraw) return;
         nextDraw = Math.max(nextDraw + 1000 / 60, now);
       }
-      const delta = Math.min(Math.max(this.clock.getDelta(), 0), 0.1);
-      // A paused guide retains the last rendered frame until it changes or the canvas resizes.
-      if (this.mirrored === false && !this.renderPending) return;
-      this.frameScale = delta * 60;
-      const elapsed = this.clock.elapsedTime;
-
-      if (this.currentVrm) {
-        const hasLiveInput =
-          this.latestLandmarks &&
-          ((this.latestLandmarks.pose && this.latestLandmarks.pose.length > 0) ||
-            (this.latestLandmarks.rightHand && this.latestLandmarks.rightHand.length === 21) ||
-            (this.latestLandmarks.leftHand && this.latestLandmarks.leftHand.length === 21) ||
-            !!this.latestLandmarks.vrmPoseOverride ||
-            !!this.latestLandmarks.blendshapes);
-
-        if (hasLiveInput && this.latestLandmarks) {
-          this.applyDirectMirrorKinematics(this.latestLandmarks);
-        } else {
-          // Pose de descanso neutral cuando no hay detección
-          this.applyRestingPose(elapsed);
-        }
-
-        // Actualizar cinemática interna del VRM (expresiones, springs de pelo/ropa)
-        this.currentVrm.update(delta);
-      }
-
-      this.renderer.render(this.scene, this.camera);
-      this.renderPending = false;
+      this.renderFrame();
     };
 
     animate();
+  }
+
+  /** Avanza un paso de cinemática y dibuja la escena (sin efecto si el visor está detenido). */
+  public renderFrame(): void {
+    if (!this.isAnimating) return;
+    const delta = this.clock.getDelta();
+    // Una guía en pausa conserva el último cuadro hasta que cambie la pose o el tamaño.
+    if (this.mirrored === false && !this.renderPending) return;
+    this.frameScale = Math.min(Math.max(delta, 0), 0.1) * 60;
+    const elapsed = this.clock.elapsedTime;
+
+    if (this.currentVrm) {
+      const hasLiveInput =
+        this.latestLandmarks &&
+        ((this.latestLandmarks.pose && this.latestLandmarks.pose.length > 0) ||
+          (this.latestLandmarks.rightHand && this.latestLandmarks.rightHand.length === 21) ||
+          (this.latestLandmarks.leftHand && this.latestLandmarks.leftHand.length === 21) ||
+          (this.latestLandmarks.face && this.latestLandmarks.face.length > 0) ||
+          !!this.latestLandmarks.vrmPoseOverride ||
+          !!this.latestLandmarks.blendshapes);
+
+      if (hasLiveInput && this.latestLandmarks) {
+        this.applyDirectMirrorKinematics(this.kinematicInput(this.latestLandmarks));
+      } else {
+        // Pose de descanso neutral cuando no hay detección
+        this.applyRestingPose(elapsed);
+      }
+
+      // Actualizar cinemática interna del VRM (expresiones, springs de pelo/ropa)
+      this.currentVrm.update(delta);
+      if (this.camera && this.updateFraming(delta)) this.renderPending = true;
+    }
+
+    this.renderer.render(this.scene, this.camera);
+    this.renderPending = false;
   }
 
   /**
@@ -232,28 +383,243 @@ export class VrmAvatarViewer {
     const metric = !!landmarks.poseWorld?.length;
     const pose = metric ? landmarks.poseWorld : landmarks.pose;
     const aspect = metric ? 1 : (landmarks.imageAspect ?? 1);
-    const mirrored = this.mirrored !== false;
-    const horizontal = mirrored ? -1 : 1;
-    const direction = (from: LandmarkPoint, to: LandmarkPoint) =>
+    const direction = (from: LandmarkPoint, to: LandmarkPoint, dirAspect = aspect) =>
       new THREE.Vector3(
-        horizontal * (to.x - from.x) * aspect,
+        -(to.x - from.x) * dirAspect,
         -(to.y - from.y),
-        -((to.z ?? 0) - (from.z ?? 0)) * aspect
+        -((to.z ?? 0) - (from.z ?? 0)) * dirAspect
       );
-    for (const [input, shoulder, elbow, wrist] of [
-      ['left', 11, 13, 15],
-      ['right', 12, 14, 16],
+    const visible = (index: number) => !!(pose?.[index] && (pose[index].visibility ?? 1) > 0.25);
+
+    // 1. Torso vectorial (spine + chest) desde hombros y caderas
+    let torsoPitch = 0;
+    let torsoYaw = 0;
+    let torsoRoll = 0;
+    if (pose && visible(11) && visible(12)) {
+      const shoulderAcross = direction(pose[11], pose[12]);
+      if (shoulderAcross.lengthSq() > 1e-6 && shoulderAcross.x > 1e-4) {
+        torsoRoll = THREE.MathUtils.clamp(
+          Math.atan2(shoulderAcross.y, shoulderAcross.x),
+          -0.3,
+          0.3
+        );
+        torsoYaw = THREE.MathUtils.clamp(
+          Math.atan2(-shoulderAcross.z, shoulderAcross.x),
+          -0.4,
+          0.4
+        );
+        if (visible(23) && visible(24)) {
+          const midShoulder: LandmarkPoint = {
+            x: (pose[11].x + pose[12].x) / 2,
+            y: (pose[11].y + pose[12].y) / 2,
+            z: ((pose[11].z ?? 0) + (pose[12].z ?? 0)) / 2,
+          };
+          const midHip: LandmarkPoint = {
+            x: (pose[23].x + pose[24].x) / 2,
+            y: (pose[23].y + pose[24].y) / 2,
+            z: ((pose[23].z ?? 0) + (pose[24].z ?? 0)) / 2,
+          };
+          const trunkUp = direction(midHip, midShoulder);
+          if (trunkUp.lengthSq() > 1e-6 && trunkUp.y > 1e-4) {
+            torsoPitch = THREE.MathUtils.clamp(Math.atan2(trunkUp.z, trunkUp.y), -0.3, 0.3);
+            torsoRoll = THREE.MathUtils.clamp(
+              torsoRoll +
+                THREE.MathUtils.clamp(Math.atan2(-trunkUp.x, trunkUp.y), -0.25, 0.25) * 0.5,
+              -0.3,
+              0.3
+            );
+          }
+        }
+        const halfTorso = new THREE.Quaternion().setFromEuler(
+          new THREE.Euler(torsoPitch * 0.5, torsoYaw * 0.5, torsoRoll * 0.5)
+        );
+        this.rigBoneQuat(VRMHumanBoneName.Spine, halfTorso, 0.3);
+        this.rigBoneQuat(VRMHumanBoneName.Chest, halfTorso, 0.3);
+      } else {
+        this.rigBoneQuat(VRMHumanBoneName.Spine, new THREE.Quaternion(), 0.2);
+        this.rigBoneQuat(VRMHumanBoneName.Chest, new THREE.Quaternion(), 0.2);
+      }
+    } else {
+      this.rigBoneQuat(VRMHumanBoneName.Spine, new THREE.Quaternion(), 0.2);
+      this.rigBoneQuat(VRMHumanBoneName.Chest, new THREE.Quaternion(), 0.2);
+    }
+
+    // 2. Cabeza y cuello vectoriales (prioriza malla facial 106 pts; respaldo en pose)
+    const face = landmarks.face;
+    const hasFaceAnchors = !!(
+      face &&
+      face.length >= 106 &&
+      (face[40].visibility ?? 1) > 0.25 &&
+      (face[64].visibility ?? 1) > 0.25 &&
+      (face[98].visibility ?? 1) > 0.25
+    );
+    const hasPoseHead = !!(pose && visible(7) && visible(8) && visible(0));
+    const headLeft = hasFaceAnchors ? face![64] : hasPoseHead ? pose![7] : undefined;
+    const headRight = hasFaceAnchors ? face![40] : hasPoseHead ? pose![8] : undefined;
+    const headNose = hasFaceAnchors ? face![98] : hasPoseHead ? pose![0] : undefined;
+    const headAspect = hasFaceAnchors ? (landmarks.imageAspect ?? 1) : aspect;
+    let headResolved = false;
+    if (headLeft && headRight && headNose) {
+      const across = direction(headLeft, headRight, headAspect);
+      if (across.lengthSq() > 1e-6 && across.x > 1e-4) {
+        const span = across.length();
+        const midAnchor: LandmarkPoint = {
+          x: (headLeft.x + headRight.x) / 2,
+          y: (headLeft.y + headRight.y) / 2,
+          z: ((headLeft.z ?? 0) + (headRight.z ?? 0)) / 2,
+        };
+        const noseVec = direction(midAnchor, headNose, headAspect);
+        const headRoll = THREE.MathUtils.clamp(Math.atan2(across.y, across.x), -0.45, 0.45);
+        const headYaw = THREE.MathUtils.clamp(
+          Math.atan2(-across.z, across.x) * 0.6 + Math.atan2(noseVec.x, span * 0.65) * 0.6,
+          -0.6,
+          0.6
+        );
+        // La punta de la nariz está debajo de los ojos aun mirando de frente.
+        const pitchOffset = hasFaceAnchors ? 0.38 * span : 0;
+        const headPitch = THREE.MathUtils.clamp(
+          -Math.atan2(noseVec.y + pitchOffset, span * 0.7),
+          -0.45,
+          0.45
+        );
+        const relPitch = headPitch - torsoPitch;
+        const relYaw = headYaw - torsoYaw;
+        const relRoll = headRoll - torsoRoll;
+        this.rigBoneQuat(
+          VRMHumanBoneName.Neck,
+          new THREE.Quaternion().setFromEuler(
+            new THREE.Euler(relPitch * 0.35, relYaw * 0.35, relRoll * 0.35)
+          ),
+          0.35
+        );
+        this.rigBoneQuat(
+          VRMHumanBoneName.Head,
+          new THREE.Quaternion().setFromEuler(
+            new THREE.Euler(relPitch * 0.65, relYaw * 0.65, relRoll * 0.65)
+          ),
+          0.35
+        );
+        headResolved = true;
+      }
+    }
+    if (!headResolved) {
+      this.rigBoneQuat(VRMHumanBoneName.Neck, new THREE.Quaternion(), 0.2);
+      this.rigBoneQuat(VRMHumanBoneName.Head, new THREE.Quaternion(), 0.2);
+    }
+
+    // 3. Brazos y manos
+    const contact = this.handContact(landmarks);
+    const imgPose = landmarks.pose;
+    const imgAspect = landmarks.imageAspect ?? 1;
+    const imgSpan =
+      imgPose?.[11] && imgPose?.[12]
+        ? Math.hypot(imgPose[11].x - imgPose[12].x, (imgPose[11].y - imgPose[12].y) / imgAspect)
+        : 0;
+    const imgNose = imgPose?.[0];
+    const wristsTogetherCentral = !!(
+      imgPose?.[15] &&
+      imgPose?.[16] &&
+      imgNose &&
+      imgSpan > 0.05 &&
+      (imgPose[15].visibility ?? 1) > 0.35 &&
+      (imgPose[16].visibility ?? 1) > 0.35 &&
+      imgPose[15].x >= imgPose[16].x - 0.03 &&
+      Math.hypot((imgPose[15].x - imgPose[16].x) * imgAspect, imgPose[15].y - imgPose[16].y) <
+        imgSpan * 0.35
+    );
+    for (const [side, shoulder, elbow, wrist] of [
+      ['right', 11, 13, 15],
+      ['left', 12, 14, 16],
     ] as const) {
-      const side = mirrored ? (input === 'right' ? 'left' : 'right') : input;
       const axis = new THREE.Vector3(side === 'right' ? -1 : 1, 0, 0);
+      const shoulderName = (side + 'Shoulder') as VRMHumanBoneName;
       const upperName = (side + 'UpperArm') as VRMHumanBoneName;
       const lowerName = (side + 'LowerArm') as VRMHumanBoneName;
       const rest = new THREE.Quaternion().setFromEuler(
         new THREE.Euler(0, 0, side === 'right' ? 1.32 : -1.32)
       );
-      const visible = (index: number) => pose?.[index] && (pose[index].visibility ?? 1) > 0.25;
-      if (pose && visible(shoulder) && visible(elbow)) {
+      const hand = side === 'right' ? landmarks.leftHand : landmarks.rightHand;
+      const handWorld = side === 'right' ? landmarks.leftHandWorld : landmarks.rightHandWorld;
+      let behindHead = false;
+      if (pose && visible(shoulder) && pose[elbow] && (visible(elbow) || hand?.length === 21)) {
         const upperDirection = direction(pose[shoulder], pose[elbow]);
+        const upperNormY =
+          upperDirection.lengthSq() > 1e-10 ? upperDirection.y / upperDirection.length() : 0;
+        const lift =
+          upperNormY > 0.35 ? THREE.MathUtils.smoothstep(upperNormY, 0.35, 0.95) * 0.18 : 0;
+        const clavicleQuat =
+          lift > 0
+            ? new THREE.Quaternion().setFromEuler(
+                new THREE.Euler(0, 0, side === 'right' ? -lift : lift)
+              )
+            : new THREE.Quaternion();
+        this.rigBoneQuat(shoulderName, clavicleQuat, 0.35);
+        this.currentVrm.humanoid.getNormalizedBoneNode(shoulderName)?.updateMatrixWorld(true);
+
+        const forearm = visible(wrist) ? direction(pose[elbow], pose[wrist]) : new THREE.Vector3();
+        const upperNode = this.currentVrm.humanoid.getNormalizedBoneNode(upperName);
+        const measuredWrist = hand?.[0] ?? (visible(wrist) ? landmarks.pose?.[wrist] : undefined);
+        const imgShoulder = imgPose?.[shoulder];
+        const imgElbow = imgPose?.[elbow];
+        const imgWrist = imgPose?.[wrist];
+        const elbowOutward = !!(
+          imgShoulder &&
+          imgElbow &&
+          (side === 'right' ? imgElbow.x - imgShoulder.x : imgShoulder.x - imgElbow.x) > 0.08
+        );
+        behindHead =
+          !hand &&
+          !!(
+            elbowOutward &&
+            imgShoulder &&
+            imgElbow &&
+            imgWrist &&
+            imgNose &&
+            imgSpan > 0.05 &&
+            imgElbow.y < imgShoulder.y + 0.05 &&
+            imgWrist.y < imgShoulder.y + 0.05 &&
+            Math.hypot((imgWrist.x - imgNose.x) * imgAspect, imgWrist.y - imgNose.y) <
+              imgSpan * 0.75
+          );
+        let wristDepth =
+          metric && visible(wrist) ? (pose[shoulder].z ?? 0) - (pose[wrist].z ?? 0) : 0;
+        if (behindHead) {
+          wristDepth = Math.min(wristDepth, -0.14);
+        } else if (
+          metric &&
+          hand?.length === 21 &&
+          imgPose?.[11] &&
+          imgPose?.[12] &&
+          imgWrist &&
+          imgSpan > 0.05
+        ) {
+          const midX = (imgPose[11].x + imgPose[12].x) / 2;
+          if (
+            Math.abs(imgWrist.x - midX) < imgSpan * 0.55 &&
+            imgWrist.y > (imgNose?.y ?? 0) - 0.1
+          ) {
+            const minFront = imgNose && imgShoulder && imgWrist.y < imgShoulder.y ? 0.14 : 0.12;
+            wristDepth = Math.max(wristDepth, minFront);
+          }
+        }
+        if (measuredWrist && landmarks.pose && upperNode?.parent) {
+          this.aimAtWrist(
+            side,
+            landmarks.pose,
+            measuredWrist,
+            imgAspect,
+            wristDepth,
+            upperDirection,
+            forearm,
+            contact?.[side]
+          );
+        }
+        if (upperNode?.parent) {
+          upperNode.parent.updateWorldMatrix(true, false);
+          upperDirection.applyQuaternion(
+            upperNode.parent.getWorldQuaternion(new THREE.Quaternion()).invert()
+          );
+        }
         if (upperDirection.lengthSq() > 1e-10) {
           this.rigBoneQuat(
             upperName,
@@ -261,33 +627,53 @@ export class VrmAvatarViewer {
             0.45
           );
         }
-        if (visible(wrist)) {
-          const forearm = direction(pose[elbow], pose[wrist]);
-          const upper = this.currentVrm.humanoid.getNormalizedBoneNode(upperName);
-          if (upper && forearm.lengthSq() > 1e-10) {
-            upper.updateWorldMatrix(true, false);
-            forearm
-              .normalize()
-              .applyQuaternion(upper.getWorldQuaternion(new THREE.Quaternion()).invert());
-            this.rigBoneQuat(
-              lowerName,
-              new THREE.Quaternion().setFromUnitVectors(axis, forearm),
-              0.5
-            );
-          }
+        if (upperNode && forearm.lengthSq() > 1e-10) {
+          forearm
+            .normalize()
+            .applyQuaternion(upperNode.getWorldQuaternion(new THREE.Quaternion()).invert());
+          this.rigBoneQuat(
+            lowerName,
+            new THREE.Quaternion().setFromUnitVectors(axis, forearm),
+            0.5
+          );
         } else {
           this.rigBoneQuat(lowerName, new THREE.Quaternion(), 0.25);
         }
       } else {
+        this.rigBoneQuat(shoulderName, new THREE.Quaternion(), 0.2);
         this.rigBoneQuat(upperName, rest, 0.2);
         this.rigBoneQuat(lowerName, new THREE.Quaternion(), 0.25);
       }
-      const hand = input === 'left' ? landmarks.leftHand : landmarks.rightHand;
-      if (hand?.length === 21)
-        this.applyFingerArticulations(hand, side, landmarks.imageAspect ?? 1);
-      else this.relaxFingers(side);
+      if (hand?.length === 21) this.applyFingerArticulations(hand, side, imgAspect, handWorld);
+      else {
+        const little = wrist + 2,
+          index = wrist + 4;
+        const prayerPalm =
+          !behindHead &&
+          wristsTogetherCentral &&
+          !!(imgPose?.[elbow] && imgPose?.[wrist] && imgPose[wrist].y < imgPose[elbow].y - 0.04);
+        const hasPalm =
+          !behindHead &&
+          !prayerPalm &&
+          !!pose &&
+          [wrist, index, little].every(
+            (idx) => !!(pose[idx] && (pose[idx].visibility ?? 1) > 0.65)
+          );
+        this.relaxFingers(side, hasPalm || prayerPalm);
+        if (prayerPalm) {
+          this.orientPalm(
+            side,
+            new THREE.Vector3(0, 1, 0),
+            new THREE.Vector3(side === 'right' ? 0.35 : -0.35, 0, 1)
+          );
+        } else if (hasPalm) {
+          const toIndex = direction(pose[wrist], pose[index]);
+          const toLittle = direction(pose[wrist], pose[little]);
+          this.orientPalm(side, toIndex.clone().add(toLittle), toIndex.sub(toLittle));
+        }
+      }
     }
-    this.applyExpressions(landmarks.blendshapes);
+    this.applyExpressions(landmarks.blendshapes, face, landmarks.imageAspect);
     for (const [name, values] of Object.entries(overrides)) {
       if (values.length !== 4 || !values.every(Number.isFinite)) continue;
       const q = new THREE.Quaternion(...values);
@@ -298,41 +684,218 @@ export class VrmAvatarViewer {
     }
   }
 
-  private applyExpressions(bs: Record<string, number> = {}): void {
+  // La posición en imagen fija el destino. La profundidad corporal y el codo fijan el plano de flexión.
+  private aimAtWrist(
+    side: 'left' | 'right',
+    pose: LandmarkPoint[],
+    wrist: LandmarkPoint,
+    aspect: number,
+    depth: number,
+    upperDirection: THREE.Vector3,
+    forearm: THREE.Vector3,
+    contact?: ContactAnchor
+  ): void {
+    const rig = this.currentVrm!.humanoid;
+    const opposite = side === 'right' ? 'left' : 'right';
+    const shoulder = side === 'right' ? 11 : 12;
+    const imageSpan =
+      pose[11] && pose[12]
+        ? Math.hypot(pose[11].x - pose[12].x, (pose[11].y - pose[12].y) / aspect)
+        : 0;
+    if (
+      !(imageSpan > 0.05) ||
+      (pose[11].visibility ?? 1) < 0.25 ||
+      (pose[12].visibility ?? 1) < 0.25
+    )
+      return;
+    const upper = rig.getNormalizedBoneNode((side + 'UpperArm') as VRMHumanBoneName);
+    const other = rig.getNormalizedBoneNode((opposite + 'UpperArm') as VRMHumanBoneName);
+    const arm = rig
+      .getNormalizedBoneNode((side + 'LowerArm') as VRMHumanBoneName)
+      ?.position.length();
+    const fore = rig.getNormalizedBoneNode((side + 'Hand') as VRMHumanBoneName)?.position.length();
+    if (!upper || !other || !arm || !fore) return;
+    const upperPos = upper.getWorldPosition(new THREE.Vector3());
+    const shoulderDelta = other.getWorldPosition(new THREE.Vector3()).sub(upperPos);
+    const span = Math.abs(shoulderDelta.x);
+    const scale = span / imageSpan;
+    const aim = new THREE.Vector3(
+      (pose[shoulder].x - wrist.x) * scale,
+      ((pose[shoulder].y - wrist.y) * scale) / aspect,
+      depth
+    );
+    if (contact) {
+      const tipAim = new THREE.Vector3(
+        shoulderDelta.x / 2 +
+          ((pose[11].x + pose[12].x) / 2 - contact.point.x) * scale -
+          contact.offset.x,
+        shoulderDelta.y / 2 +
+          (((pose[11].y + pose[12].y) / 2 - contact.point.y) * scale) / aspect -
+          contact.offset.y,
+        depth + contact.depthCorrection
+      );
+      aim.addScaledVector(tipAim.sub(aim).clampLength(0, 0.1), contact.weight);
+    }
+    if (aim.lengthSq() < 1e-8) return;
+    const reach = THREE.MathUtils.clamp(aim.length(), Math.abs(arm - fore) + 1e-6, arm + fore);
+    aim.normalize();
+    const pole = upperDirection.clone().addScaledVector(aim, -upperDirection.dot(aim));
+    if (pole.lengthSq() < 1e-10) return;
+    const along = (arm * arm - fore * fore + reach * reach) / (2 * reach);
+    upperDirection
+      .copy(aim)
+      .multiplyScalar(along)
+      .addScaledVector(pole.normalize(), Math.sqrt(Math.max(0, arm * arm - along * along)));
+    forearm.copy(aim).multiplyScalar(reach).sub(upperDirection);
+  }
+
+  // Cerca del contacto importa dónde terminan los dedos, incluso con muñecas bien colocadas.
+  private handContact(frame: HolisticFrameLandmarks) {
+    if (this.handRetained) return;
+    const a = frame.leftHand,
+      b = frame.rightHand,
+      body = frame.poseWorld;
+    if (
+      a?.length !== 21 ||
+      b?.length !== 21 ||
+      !body?.[15] ||
+      !body[16] ||
+      (body[15].visibility ?? 1) < 0.45 ||
+      (body[16].visibility ?? 1) < 0.45
+    )
+      return;
+    const aspect = frame.imageAspect ?? 1;
+    const gap = (p: LandmarkPoint, q: LandmarkPoint) => Math.hypot((p.x - q.x) * aspect, p.y - q.y);
+    const palm = Math.min(gap(a[0], a[9]), gap(b[0], b[9]));
+    if (palm < 0.01) return;
+    let best = palm * 0.36,
+      iBest = 0,
+      jBest = 0;
+    for (let i = 4; i <= 20; i += 4)
+      for (let j = 4; j <= 20; j += 4) {
+        const dist = gap(a[i], b[j]);
+        if (dist < best) {
+          best = dist;
+          iBest = i;
+          jBest = j;
+        }
+      }
+    if (!iBest) return;
+    const right = this.fingertipOffset('right', iBest);
+    const left = this.fingertipOffset('left', jBest);
+    if (!right || !left) return;
+    if (!Number.isFinite(body[15].z) || !Number.isFinite(body[16].z)) return;
+    const wristDepth = body[15].z! - body[16].z!;
+    const tipDepth = (points: LandmarkPoint[] | undefined, i: number) =>
+      (points?.[i]?.z ?? 0) - (points?.[0]?.z ?? 0);
+    const observedDepth =
+      wristDepth + tipDepth(frame.leftHandWorld, iBest) - tipDepth(frame.rightHandWorld, jBest);
+    const dz = wristDepth + left.z - right.z;
+    const weight =
+      (1 - THREE.MathUtils.smoothstep(best / palm, 0.12, 0.36)) *
+      (1 - THREE.MathUtils.smoothstep(Math.abs(observedDepth), 0.07, 0.14));
+    if (weight <= 0) return;
+    const point = { x: (a[iBest].x + b[jBest].x) / 2, y: (a[iBest].y + b[jBest].y) / 2 };
+    return {
+      right: { point, offset: right, depthCorrection: dz / 2, weight },
+      left: { point, offset: left, depthCorrection: -dz / 2, weight },
+    };
+  }
+
+  private fingertipOffset(side: 'left' | 'right', tip: number) {
+    const digit = ['Thumb', 'Index', 'Middle', 'Ring', 'Little'][tip / 4 - 1];
+    const rig = this.currentVrm!.humanoid;
+    const wrist = rig.getNormalizedBoneNode((side + 'Hand') as VRMHumanBoneName);
+    const distal = rig.getNormalizedBoneNode((side + digit + 'Distal') as VRMHumanBoneName);
+    if (!wrist || !distal?.parent) return;
+    // El esqueleto normalizado termina en la articulación distal, no en la punta.
+    return distal
+      .localToWorld(distal.position.clone().multiplyScalar(0.75))
+      .sub(wrist.getWorldPosition(new THREE.Vector3()));
+  }
+
+  private applyExpressions(
+    bs: Record<string, number> = {},
+    face?: LandmarkPoint[],
+    aspect = 1
+  ): void {
     const manager = this.currentVrm?.expressionManager;
     if (!manager) return;
     const value = (key: string) =>
       Number.isFinite(bs[key]) ? THREE.MathUtils.clamp(bs[key], 0, 1) : 0;
-    manager.setValue('blinkLeft', value('eyeBlinkLeft'));
-    manager.setValue('blinkRight', value('eyeBlinkRight'));
-    manager.setValue('aa', Math.min(1, value('jawOpen') * 1.4));
+    let opening = value('jawOpen');
+    if (face?.length === 106 && [0, 10, 25, 35].every((i) => (face[i].visibility ?? 1) > 0.25)) {
+      const dx = (face[10].x - face[0].x) * aspect,
+        dy = face[10].y - face[0].y;
+      const widthSq = dx * dx + dy * dy;
+      if (widthSq > 1e-8) {
+        const gap = Math.abs(
+          dx * (face[35].y - face[25].y) - dy * (face[35].x - face[25].x) * aspect
+        );
+        opening = Math.max(opening, THREE.MathUtils.clamp((gap / widthSq - 0.045) / 0.52, 0, 1));
+      }
+    }
+    manager.setValue('blinkLeft', value('eyeBlinkRight'));
+    manager.setValue('blinkRight', value('eyeBlinkLeft'));
+    manager.setValue('aa', Math.min(1, opening * 1.4 * (1 - value('mouthFunnel') * 0.4)));
+    manager.setValue('oh', Math.min(1, value('mouthFunnel') * 1.2));
+    manager.setValue('ou', Math.min(1, value('mouthPucker') * 1.2));
+    manager.setValue(
+      'ee',
+      Math.min(1, (value('mouthStretchLeft') + value('mouthStretchRight')) * 0.7)
+    );
+    manager.setValue(
+      'ih',
+      Math.min(1, (value('mouthUpperUpLeft') + value('mouthUpperUpRight')) * 0.6)
+    );
     manager.setValue('happy', (value('mouthSmileLeft') + value('mouthSmileRight')) / 2);
+    manager.setValue('angry', (value('browDownLeft') + value('browDownRight')) / 2);
+    manager.setValue('sad', (value('mouthFrownLeft') + value('mouthFrownRight')) / 2);
+    manager.setValue(
+      'surprised',
+      Math.max(value('browInnerUp'), (value('browOuterUpLeft') + value('browOuterUpRight')) / 2)
+    );
+    if ((this.mouthHasBindings === false || this.jawAssist) && !this.overrideBones?.has('jaw')) {
+      const jawAngle = this.mouthHasBindings
+        ? this.jawAssist * THREE.MathUtils.smoothstep(opening, 0.15, 1)
+        : opening * 0.3;
+      this.rigBoneQuat(
+        VRMHumanBoneName.Jaw,
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(jawAngle, 0, 0)),
+        0.4
+      );
+    }
+    const gazeYaw = THREE.MathUtils.clamp(
+      (value('eyeLookOutLeft') + value('eyeLookInRight')) / 2 -
+        (value('eyeLookInLeft') + value('eyeLookOutRight')) / 2,
+      -0.22,
+      0.22
+    );
+    const gazePitch = THREE.MathUtils.clamp(
+      (value('eyeLookDownLeft') + value('eyeLookDownRight')) / 2 -
+        (value('eyeLookUpLeft') + value('eyeLookUpRight')) / 2,
+      -0.16,
+      0.16
+    );
+    const eyeQuat = new THREE.Quaternion().setFromEuler(
+      new THREE.Euler(gazePitch * 0.25, gazeYaw * 0.3, 0)
+    );
+    if (!this.overrideBones?.has('leftEye'))
+      this.rigBoneQuat(VRMHumanBoneName.LeftEye, eyeQuat, 0.4);
+    if (!this.overrideBones?.has('rightEye'))
+      this.rigBoneQuat(VRMHumanBoneName.RightEye, eyeQuat, 0.4);
   }
 
-  /** Hand basis in image space -> world orientation -> orientation local to the forearm. */
-  private applyFingerArticulations(
-    hand: LandmarkPoint[],
-    side: 'right' | 'left',
-    aspect = 1
-  ): void {
-    if (!this.currentVrm || hand.length !== 21) return;
+  private orientPalm(side: 'left' | 'right', heading: THREE.Vector3, across: THREE.Vector3): void {
+    if (!this.currentVrm) return;
     const sign = side === 'right' ? 1 : -1;
-    const horizontal = this.mirrored === false ? 1 : -1;
-    const vector = (a: number, b: number, out: THREE.Vector3) =>
-      out.set(
-        horizontal * (hand[b].x - hand[a].x) * aspect,
-        -(hand[b].y - hand[a].y),
-        -((hand[b].z ?? 0) - (hand[a].z ?? 0)) * aspect
-      );
-    const heading = vector(0, 9, new THREE.Vector3());
-    const across = vector(17, 5, new THREE.Vector3());
     const normal = new THREE.Vector3().crossVectors(heading, across);
     const wrist = this.currentVrm.humanoid.getNormalizedBoneNode(
       (side + 'Hand') as VRMHumanBoneName
     );
     if (wrist && heading.lengthSq() > 1e-10 && normal.lengthSq() > 1e-10) {
       const x = heading.clone().normalize().multiplyScalar(-sign);
-      const z = normal.normalize().multiplyScalar(-sign);
+      const z = normal.clone().normalize().multiplyScalar(-sign);
       const y = new THREE.Vector3().crossVectors(z, x).normalize();
       const target = new THREE.Quaternion().setFromRotationMatrix(
         new THREE.Matrix4().makeBasis(x, y, z)
@@ -367,33 +930,57 @@ export class VrmAvatarViewer {
         wrist.parent.updateWorldMatrix(true, false);
         target.premultiply(wrist.parent.getWorldQuaternion(new THREE.Quaternion()).invert());
       }
-      wrist.quaternion.slerp(target, this.response(0.55));
+      wrist.quaternion.slerp(target, 1 - Math.pow(1 - 0.35, this.frameScale ?? 1));
     }
-    // Fit each phalanx in its parent's coordinate system. This preserves finger spread,
-    // thumb opposition and sideways motion as well as flexion.
-    const humanoid = this.currentVrm.humanoid;
-    const parentWorld = new THREE.Quaternion();
-    const target = new THREE.Quaternion();
-    const rest = new THREE.Vector3();
-    const measured = new THREE.Vector3();
-    const response = this.response(0.65);
-    for (const [start, joints] of FINGER_CHAINS) {
-      for (let j = 0; j < joints.length; j++) {
-        const bone = humanoid.getNormalizedBoneNode((side + joints[j]) as VRMHumanBoneName);
-        if (!bone) continue;
+  }
+
+  /** Hand basis in image space -> world orientation -> orientation local to the forearm. */
+  private applyFingerArticulations(
+    hand: LandmarkPoint[],
+    side: 'right' | 'left',
+    aspect = 1,
+    handWorld?: LandmarkPoint[]
+  ): void {
+    if (!this.currentVrm || hand.length !== 21) return;
+    const metric = handWorld?.length === 21;
+    const points = metric ? handWorld : hand;
+    const scale = metric ? 1 : aspect;
+    const direction = (a: number, b: number) =>
+      new THREE.Vector3(
+        (points[a].x - points[b].x) * scale,
+        points[a].y - points[b].y,
+        ((points[a].z ?? 0) - (points[b].z ?? 0)) * scale
+      );
+    this.orientPalm(side, direction(0, 9), direction(17, 5));
+    const rig = this.currentVrm.humanoid;
+    for (const [finger, start] of [
+      ['Thumb', 1],
+      ['Index', 5],
+      ['Middle', 9],
+      ['Ring', 13],
+      ['Little', 17],
+    ] as const) {
+      const joints =
+        finger === 'Thumb'
+          ? ['Metacarpal', 'Proximal', 'Distal']
+          : ['Proximal', 'Intermediate', 'Distal'];
+      for (const [i, joint] of joints.entries()) {
+        const name = (side + finger + joint) as VRMHumanBoneName;
+        const bone = rig.getNormalizedBoneNode(name);
+        if (!bone?.parent) continue;
         const next =
-          j + 1 < joints.length
-            ? humanoid.getNormalizedBoneNode((side + joints[j + 1]) as VRMHumanBoneName)
+          i < 2
+            ? rig.getNormalizedBoneNode((side + finger + joints[i + 1]) as VRMHumanBoneName)
             : null;
-        // The VRM ends at the distal joint. Its incoming offset estimates the tip's rest axis.
-        rest.copy(next?.position ?? bone.position);
-        if (rest.lengthSq() < 1e-10) rest.set(-sign, 0, 0);
-        vector(start + j, start + j + 1, measured);
-        if (measured.lengthSq() < 1e-10) continue;
-        if (bone.parent)
-          measured.applyQuaternion(bone.parent.getWorldQuaternion(parentWorld).invert());
-        target.setFromUnitVectors(rest.normalize(), measured.normalize());
-        bone.quaternion.slerp(target, response);
+        const rest = (next?.position ?? bone.position).clone();
+        const target = direction(start + i, start + i + 1);
+        if (rest.lengthSq() < 1e-10 || target.lengthSq() < 1e-10) continue;
+        target.applyQuaternion(bone.parent.getWorldQuaternion(new THREE.Quaternion()).invert());
+        this.rigBoneQuat(
+          name,
+          new THREE.Quaternion().setFromUnitVectors(rest.normalize(), target.normalize()),
+          0.5
+        );
       }
     }
   }
@@ -401,21 +988,57 @@ export class VrmAvatarViewer {
   /**
    * Slerp de dedos y muñecas hacia postura relajada abierta cuando la mano no está en cuadro.
    */
-  private relaxFingers(side: 'right' | 'left'): void {
+  private relaxFingers(side: 'right' | 'left', keepWrist = false): void {
     const ident = new THREE.Quaternion();
-    for (const name of HAND_BONES) {
-      this.rigBoneQuat((side + name) as VRMHumanBoneName, ident, 0.2);
+    const bones =
+      side === 'right'
+        ? [
+            VRMHumanBoneName.RightHand,
+            VRMHumanBoneName.RightThumbMetacarpal,
+            VRMHumanBoneName.RightThumbProximal,
+            VRMHumanBoneName.RightThumbDistal,
+            VRMHumanBoneName.RightIndexProximal,
+            VRMHumanBoneName.RightIndexIntermediate,
+            VRMHumanBoneName.RightIndexDistal,
+            VRMHumanBoneName.RightMiddleProximal,
+            VRMHumanBoneName.RightMiddleIntermediate,
+            VRMHumanBoneName.RightMiddleDistal,
+            VRMHumanBoneName.RightRingProximal,
+            VRMHumanBoneName.RightRingIntermediate,
+            VRMHumanBoneName.RightRingDistal,
+            VRMHumanBoneName.RightLittleProximal,
+            VRMHumanBoneName.RightLittleIntermediate,
+            VRMHumanBoneName.RightLittleDistal,
+          ]
+        : [
+            VRMHumanBoneName.LeftHand,
+            VRMHumanBoneName.LeftThumbMetacarpal,
+            VRMHumanBoneName.LeftThumbProximal,
+            VRMHumanBoneName.LeftThumbDistal,
+            VRMHumanBoneName.LeftIndexProximal,
+            VRMHumanBoneName.LeftIndexIntermediate,
+            VRMHumanBoneName.LeftIndexDistal,
+            VRMHumanBoneName.LeftMiddleProximal,
+            VRMHumanBoneName.LeftMiddleIntermediate,
+            VRMHumanBoneName.LeftMiddleDistal,
+            VRMHumanBoneName.LeftRingProximal,
+            VRMHumanBoneName.LeftRingIntermediate,
+            VRMHumanBoneName.LeftRingDistal,
+            VRMHumanBoneName.LeftLittleProximal,
+            VRMHumanBoneName.LeftLittleIntermediate,
+            VRMHumanBoneName.LeftLittleDistal,
+          ];
+
+    for (const b of bones) {
+      if (keepWrist && (b === VRMHumanBoneName.RightHand || b === VRMHumanBoneName.LeftHand))
+        continue;
+      this.rigBoneQuat(b, ident, 0.2);
     }
   }
 
   /**
    * Helper para rotación de hueso VRM por cuaternión con slerp.
    */
-  private response(amount: number): number {
-    // Reference frames are already interpolated by the player. Preserve their exact timing.
-    return this.mirrored === false ? 1 : 1 - Math.pow(1 - amount, this.frameScale ?? 1);
-  }
-
   private rigBoneQuat(
     boneName: VRMHumanBoneName,
     targetQuat: THREE.Quaternion,
@@ -424,7 +1047,7 @@ export class VrmAvatarViewer {
     if (!this.currentVrm) return;
     const node = this.currentVrm.humanoid.getNormalizedBoneNode(boneName);
     if (!node) return;
-    node.quaternion.slerp(targetQuat, this.response(lerpAmount));
+    node.quaternion.slerp(targetQuat, 1 - Math.pow(1 - lerpAmount, this.frameScale ?? 1));
   }
 
   /**
@@ -451,6 +1074,14 @@ export class VrmAvatarViewer {
     );
     const identQuat = new THREE.Quaternion();
 
+    this.rigBoneQuat(VRMHumanBoneName.Spine, identQuat, 0.2);
+    this.rigBoneQuat(VRMHumanBoneName.Chest, identQuat, 0.2);
+    this.rigBoneQuat(VRMHumanBoneName.Head, identQuat, 0.2);
+    this.rigBoneQuat(VRMHumanBoneName.LeftEye, identQuat, 0.2);
+    this.rigBoneQuat(VRMHumanBoneName.RightEye, identQuat, 0.2);
+    this.rigBoneQuat(VRMHumanBoneName.Jaw, identQuat, 0.2);
+    this.rigBoneQuat(VRMHumanBoneName.RightShoulder, identQuat, 0.2);
+    this.rigBoneQuat(VRMHumanBoneName.LeftShoulder, identQuat, 0.2);
     this.rigBoneQuat(VRMHumanBoneName.RightUpperArm, rightArmRestQuat, 0.15);
     this.rigBoneQuat(VRMHumanBoneName.LeftUpperArm, leftArmRestQuat, 0.15);
     this.rigBoneQuat(VRMHumanBoneName.RightLowerArm, identQuat, 0.2);
@@ -468,7 +1099,7 @@ export class VrmAvatarViewer {
     }
     this.overrideBones = new Set();
     this.latestLandmarks = null;
-    this.renderPending = true;
+    this.lastHandAt = { leftHand: -Infinity, rightHand: -Infinity };
     this.applyExpressions();
   }
 
@@ -505,13 +1136,40 @@ export class VrmAvatarViewer {
       this.pixelRatio = pixelRatio;
     }
     this.camera.aspect = width / height;
-    const halfFov = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
-    const distance = 1.065 * Math.max(0.56 / halfFov, 0.76 / (halfFov * this.camera.aspect));
-    this.camera.position.set(0, 1.34, distance);
-    this.camera.lookAt(0, 1.34, 0);
+    this.updateFraming();
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(width, height);
     this.renderPending = true;
+  }
+
+  /** Reencuadra la cámara; devuelve `true` si se movió y hay que volver a dibujar. */
+  private updateFraming(delta?: number): boolean {
+    const halfFov = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
+    const margin = this.torsoHeight * 0.07;
+    const halfHeight = this.torsoHeight * 0.71;
+    let top = this.waistHeight + 2 * halfHeight;
+    let horizontal = (this.torsoHeight * 1.12) / (halfFov * this.camera.aspect) + 0.12;
+    for (const bone of this.framingBones) {
+      const p = bone.getWorldPosition(this.framingPoint);
+      if (p.y < this.waistHeight) continue;
+      horizontal = Math.max(
+        horizontal,
+        p.z + (Math.abs(p.x) + margin) / (this.camera.aspect * halfFov)
+      );
+      top = Math.max(top, p.y + margin + Math.max(0, p.z) * halfFov);
+    }
+    const centerY = (this.waistHeight + top) / 2;
+    let distance = Math.max(horizontal, (top - centerY) / halfFov + 0.12);
+    const z = this.camera.position.z;
+    const decay = delta === undefined ? 0 : Math.exp(-2.5 * delta);
+    if (distance < z) distance += (z - distance) * decay;
+    const y = centerY + Math.max(0, this.camera.position.y - centerY) * decay;
+    const nextZ = Math.max(distance, (y - this.waistHeight) / halfFov + 0.12);
+    const moved =
+      Math.abs(this.camera.position.y - y) > 1e-4 ||
+      Math.abs(this.camera.position.z - nextZ) > 1e-4;
+    this.camera.position.set(0, y, nextZ);
+    return moved;
   }
 
   public dispose(): void {

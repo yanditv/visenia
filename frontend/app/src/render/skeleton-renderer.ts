@@ -22,6 +22,8 @@ export interface HolisticFrameLandmarks {
   poseWorld?: LandmarkPoint[];
   leftHand?: LandmarkPoint[];
   rightHand?: LandmarkPoint[];
+  leftHandWorld?: LandmarkPoint[];
+  rightHandWorld?: LandmarkPoint[];
   face?: LandmarkPoint[];
   blendshapes?: Record<string, number>;
   vrmPoseOverride?: Record<string, [number, number, number, number]>;

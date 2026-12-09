@@ -17,7 +17,8 @@ exports.deferred = () => {
 exports.flush = () => new Promise((resolve) => setImmediate(resolve));
 exports.boot = (options = {}) => {
   const elements = new Map(),
-    counts = { avatar: 0, vision: 0, camera: 0, stops: 0, renders: 0, detections: 0 };
+    counts = { avatar: 0, vision: 0, camera: 0, stops: 0, renders: 0, detections: 0 },
+    avatarUrls = [];
   const poses = [],
     annotationConfigs = [],
     downloads = [],
@@ -109,7 +110,8 @@ exports.boot = (options = {}) => {
   }
   Object.assign(element('webcam-video'), { videoWidth: 640, videoHeight: 480, currentTime: 0 });
   class Viewer {
-    async loadModel() {
+    async loadModel(url) {
+      avatarUrls.push(url);
       counts.avatar++;
       await options.avatar?.();
       vrm = true;
@@ -219,6 +221,7 @@ exports.boot = (options = {}) => {
     './camera/camera-service': { CameraService: Camera },
     './vision/vision-runner': { VisionRunner: Vision },
     './avatar/vrm-avatar-viewer': { VrmAvatarViewer: Viewer },
+    './avatar/avatar-catalogo': load('src/avatar/avatar-catalogo.ts'),
     './catalogo/catalogo-service': { CatalogoPlayerService: Catalog },
     './render/skeleton-renderer': { SkeletonRenderer: Renderer },
     './anotador/annotation-panel': load('src/anotador/annotation-panel.ts'),
@@ -257,6 +260,7 @@ exports.boot = (options = {}) => {
   return {
     element,
     counts,
+    avatarUrls,
     poses,
     annotationConfigs,
     downloads,

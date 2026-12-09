@@ -274,14 +274,20 @@ test('un índice experimental válido sigue disponible si las dos listas de repr
 
 test('los niveles experimentales cargan la guía elegida sin sustituir una selección posterior', async (t) => {
   const niveles = ['hola', 'azul'].map((glosa, i) => ({
-    id: 'ref-' + glosa, glosa: glosa.toUpperCase(), unidad_tematica: i + 1, estado: 'experimental',
+    id: 'ref-' + glosa,
+    glosa: glosa.toUpperCase(),
+    unidad_tematica: i + 1,
+    estado: 'experimental',
   }));
   let soltar;
   t.mock.method(global, 'fetch', async (url) => {
     if (url.endsWith('/catalogo')) return Response.json({ referencias: niveles });
     if (url.endsWith('/referencias')) return Response.json([]);
     if (url.endsWith('/referencias-v1.json')) return Response.json(references);
-    if (url.endsWith('ref-hola')) await new Promise((resolve) => { soltar = resolve; });
+    if (url.endsWith('ref-hola'))
+      await new Promise((resolve) => {
+        soltar = resolve;
+      });
     return Response.json({ captura: { frames: references[0].frames, ancho: 640, alto: 480 } });
   });
   const service = new CatalogoPlayerService();
@@ -298,10 +304,23 @@ test('los niveles experimentales cargan la guía elegida sin sustituir una selec
 });
 
 test('la mano preferida solo cambia el encuadre de referencias alternables de una mano', async (t) => {
-  const publicadas = references.map((r, i) => ({ ...r, mano_dominante: i === 2 ? 'ambas' : 'derecha' }));
-  t.mock.method(global, 'fetch', async (url) => Response.json(url.endsWith('/catalogo')
-    ? { referencias: publicadas.map((r, i) => ({ id: r.id, estado: 'publicada', permite_alternancia_manual: i !== 1 })) }
-    : publicadas));
+  const publicadas = references.map((r, i) => ({
+    ...r,
+    mano_dominante: i === 2 ? 'ambas' : 'derecha',
+  }));
+  t.mock.method(global, 'fetch', async (url) =>
+    Response.json(
+      url.endsWith('/catalogo')
+        ? {
+            referencias: publicadas.map((r, i) => ({
+              id: r.id,
+              estado: 'publicada',
+              permite_alternancia_manual: i !== 1,
+            })),
+          }
+        : publicadas
+    )
+  );
   const service = new CatalogoPlayerService();
   await service.loadCatalog();
   for (const [i, esperada] of ['izquierda', 'derecha', 'ambas'].entries()) {
@@ -312,16 +331,21 @@ test('la mano preferida solo cambia el encuadre de referencias alternables de un
 
 test('la guía interpola un corte breve de mano y respeta los huecos largos', () => {
   const c = new CatalogoPlayerService();
-  const hand = x => Array.from({length:21}, (_,i)=>({x:x+i*0.001,y:0.5,z:0}));
-  const frames = [0,100,200,400,650].map((timestamp_ms,frame_idx) => ({timestamp_ms,frame_idx}));
-  frames[0].mano_derecha=hand(0.1);
-  frames[2].mano_derecha=hand(0.3);
-  frames[4].mano_derecha=hand(0.6);
-  c.catalogo = [{...references[0],frames,segmentacion:{frame_inicio_sena:0,frame_fin_sena:4}}];
+  const hand = (x) => Array.from({ length: 21 }, (_, i) => ({ x: x + i * 0.001, y: 0.5, z: 0 }));
+  const frames = [0, 100, 200, 400, 650].map((timestamp_ms, frame_idx) => ({
+    timestamp_ms,
+    frame_idx,
+  }));
+  frames[0].mano_derecha = hand(0.1);
+  frames[2].mano_derecha = hand(0.3);
+  frames[4].mano_derecha = hand(0.6);
+  c.catalogo = [
+    { ...references[0], frames, segmentacion: { frame_inicio_sena: 0, frame_fin_sena: 4 } },
+  ];
   c.selectSena(c.catalogo[0].id);
   c.seekFrame(1);
-  assert.ok(Math.abs(c.update(performance.now()).landmarks.rightHand[0].x-0.2)<1e-6);
-  assert.equal(frames[1].mano_derecha,undefined);
+  assert.ok(Math.abs(c.update(performance.now()).landmarks.rightHand[0].x - 0.2) < 1e-6);
+  assert.equal(frames[1].mano_derecha, undefined);
   c.seekFrame(3);
-  assert.equal(c.update(performance.now()).landmarks.rightHand,undefined);
+  assert.equal(c.update(performance.now()).landmarks.rightHand, undefined);
 });

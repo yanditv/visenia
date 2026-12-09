@@ -176,5 +176,7 @@
   "crear_perfil": "Crear",
   "nombre_perfil_placeholder": "Ej: Ana, Carlos",
   "exportar_progreso": "Exportar respaldo JSON",
-  "importar_progreso": "Importar respaldo JSON"
+  "importar_progreso": "Importar respaldo JSON",
+  "avatar_cultural": "Avatar",
+  "elige_avatar_por_cultura": "Elige el avatar según la cultura"
 }

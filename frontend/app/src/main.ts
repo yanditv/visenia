@@ -1,10 +1,18 @@
-import { mapa, mensajes, themes } from '../i18n/es-EC/mensajes';
+import { avatarCulturalMensajes, mapa, mensajes, themes } from '../i18n/es-EC/mensajes';
 import { renderLevelMap } from './catalogo/mapa';
 import { renderThemes } from './catalogo/tematicas';
 import { CameraService } from './camera/camera-service';
 import { SkeletonRenderer, HolisticFrameLandmarks } from './render/skeleton-renderer';
 import type { VisionRunner } from './vision/vision-runner';
 import type { VrmAvatarViewer } from './avatar/vrm-avatar-viewer';
+import {
+  AVATARES_CULTURALES,
+  buscarAvatar,
+  culturasAvatar,
+  guardarAvatar,
+  leerAvatarGuardado,
+  type AvatarCultural,
+} from './avatar/avatar-catalogo';
 import { AnnotationService } from './anotador/annotation-service';
 import { createAnnotationPanel } from './anotador/annotation-panel';
 import { PERFILES } from './entorno';
@@ -27,6 +35,7 @@ const statusDisplay = document.getElementById('status-display') as HTMLSpanEleme
 const btnToggleCamera = document.getElementById('btn-toggle-camera') as HTMLButtonElement;
 const btnToggleSynthetic = document.getElementById('btn-toggle-synthetic') as HTMLButtonElement;
 const avatarContainer = document.getElementById('avatar-container') as HTMLDivElement;
+const selectAvatarCultural = document.getElementById('select-avatar-cultural') as HTMLSelectElement;
 const avatarLoading = document.getElementById('avatar-loading') as HTMLDivElement;
 const homeView = document.getElementById('home-view') as HTMLElement;
 const welcomeView = document.getElementById('welcome-view')!;
@@ -235,6 +244,51 @@ window.addEventListener(
 let avatarViewer: VrmAvatarViewer | null = null;
 let visionService: VisionRunner | null = null;
 let avatarLoad: Promise<unknown> | null = null;
+const almacenAvatar = (() => {
+  try {
+    return typeof localStorage !== 'undefined' ? localStorage : null;
+  } catch {
+    return null;
+  }
+})();
+let avatarSeleccionado = leerAvatarGuardado(almacenAvatar);
+let avatarUrlCargada: string | null = null;
+
+function etiquetaAvatar(avatar: AvatarCultural): string {
+  return avatarCulturalMensajes.opcion(
+    avatarCulturalMensajes.culturas[avatar.cultura],
+    avatarCulturalMensajes.generos[avatar.genero]
+  );
+}
+
+for (const cultura of culturasAvatar()) {
+  const group = document.createElement('optgroup');
+  group.label = avatarCulturalMensajes.culturas[cultura];
+  for (const avatar of AVATARES_CULTURALES.filter((item) => item.cultura === cultura)) {
+    const opt = document.createElement('option');
+    opt.value = avatar.id;
+    opt.textContent = etiquetaAvatar(avatar);
+    group.append(opt);
+  }
+  selectAvatarCultural.append(group);
+}
+selectAvatarCultural.value = avatarSeleccionado.id;
+
+/** Carga el modelo elegido; si cambia la elección mientras carga, repite hasta coincidir. */
+async function cargarAvatarSeleccionado(): Promise<void> {
+  while (avatarViewer && avatarUrlCargada !== avatarSeleccionado.url) {
+    const url = avatarSeleccionado.url;
+    avatarLoad ??= avatarViewer
+      .loadModel(url)
+      .then(() => {
+        avatarUrlCargada = url;
+      })
+      .finally(() => {
+        avatarLoad = null;
+      });
+    await avatarLoad;
+  }
+}
 let visionLoad: Promise<void> | null = null;
 let visionFaulted = false;
 let cameraLoad: Promise<MediaStream> | null = null;
@@ -507,15 +561,10 @@ retryCatalog.addEventListener('click', async () => {
 async function prepareAvatar(id: number): Promise<void> {
   resourceStatus('avatar', mensajes.avatarCargando, 'loading');
   try {
-    const { VrmAvatarViewer, VRM_MODEL_URL } = await import('./avatar/vrm-avatar-viewer');
+    const { VrmAvatarViewer } = await import('./avatar/vrm-avatar-viewer');
     if (!currentSession(id)) return;
     avatarViewer ??= new VrmAvatarViewer({ container: avatarContainer });
-    if (!avatarViewer.getVrm()) {
-      avatarLoad ??= avatarViewer.loadModel(VRM_MODEL_URL).finally(() => {
-        avatarLoad = null;
-      });
-      await avatarLoad;
-    }
+    await cargarAvatarSeleccionado();
     if (!currentSession(id)) return;
     avatarLoading.classList.add('oculto');
     avatarViewer.start();
@@ -537,6 +586,30 @@ async function prepareAvatar(id: number): Promise<void> {
     avatarLoading.querySelector('.avatar-loading-text')!.textContent = mensajes.errorAvatar;
   }
 }
+
+selectAvatarCultural.addEventListener('change', async () => {
+  avatarSeleccionado = buscarAvatar(selectAvatarCultural.value);
+  guardarAvatar(avatarSeleccionado.id, almacenAvatar);
+  if (!avatarViewer) return;
+
+  selectAvatarCultural.disabled = true;
+  avatarLoading.classList.remove('oculto');
+  avatarLoading.querySelector('.avatar-loading-text')!.textContent =
+    avatarCulturalMensajes.cambiando(etiquetaAvatar(avatarSeleccionado));
+  resourceStatus('avatar', mensajes.avatarCargando, 'loading');
+  try {
+    await cargarAvatarSeleccionado();
+    avatarViewer.resetPose();
+    avatarLoading.classList.add('oculto');
+    resourceStatus('avatar', mensajes.avatarListo, 'ready');
+  } catch (error) {
+    const message = error instanceof Error ? error.message : mensajes.recursoNoDisponible;
+    resourceStatus('avatar', mensajes.avatarError(message), 'error');
+    avatarLoading.querySelector('.avatar-loading-text')!.textContent = mensajes.errorAvatar;
+  } finally {
+    selectAvatarCultural.disabled = false;
+  }
+});
 
 async function prepareVision(id: number): Promise<void> {
   resourceStatus('vision', mensajes.visionCargando, 'loading');
@@ -1057,7 +1130,7 @@ function animationLoop(timestamp: number) {
   } else {
     // MODO REFLEJO EN VIVO: el avatar actúa como espejo 3D del usuario en tiempo real
     if (userLandmarks.pose || userLandmarks.rightHand || userLandmarks.leftHand) {
-      avatarViewer?.updatePose(userLandmarks);
+      avatarViewer?.updatePose(userLandmarks, isSimulating ? timestamp : lastDetectionAt);
     } else {
       avatarViewer?.updatePose({});
     }

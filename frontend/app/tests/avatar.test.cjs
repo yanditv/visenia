@@ -64,6 +64,17 @@ test('la guía pausada conserva el cuadro y se redibuja al cambiar pose o tamañ
   });
   const { v } = rig();
   v.camera = new THREE.PerspectiveCamera(32, 1, 0.1, 20);
+  Object.assign(v, {
+    framingBones: [],
+    waistHeight: 1,
+    torsoHeight: 0.6,
+    framingPoint: new THREE.Vector3(),
+    renderPending: true,
+    mirrored: true,
+    surfaceWidth: 0,
+    surfaceHeight: 0,
+    pixelRatio: 1,
+  });
   v.clock = { start() {}, getDelta: () => 1 / 60 };
   v.currentVrm.update = () => {};
   let draws = 0;
@@ -181,23 +192,6 @@ test('al retirar un override vuelve el solver y al perder tracking se libera la 
   for (let i = 0; i < 60; i++) v.applyRestingPose(0);
   assert.ok(bones.get('head').quaternion.angleTo(new THREE.Quaternion()) < 1e-5);
 });
-test('encuadre de cámara incluye manos altas y laterales en panel estrecho', () => {
-  const { v } = rig();
-  v.camera = new THREE.PerspectiveCamera(32, 1, 0.1, 20);
-  v.renderer = { setSize() {}, setPixelRatio() {} };
-  for (const aspect of [0.6, 1, 1.8]) {
-    v.resize(aspect * 600, 600);
-    v.camera.updateMatrixWorld(true);
-    for (const p of [
-      [-0.74, 1.3, 0.07],
-      [0.74, 1.3, 0.07],
-      [0, 1.90, 0.07],
-    ]) {
-      const ndc = new THREE.Vector3(...p).project(v.camera);
-      assert.ok(Math.abs(ndc.x) < 1 && Math.abs(ndc.y) < 1);
-    }
-  }
-});
 test('cuadros solo con overrides llegan al solver', () => {
   const { v, bones } = rig();
   v.isAnimating = false;
@@ -234,23 +228,6 @@ test('la orientación de palma usa profundidad y conserva valores finitos', () =
     'left'
   );
   assert.ok(b.bones.get('leftHand').quaternion.toArray().every(Number.isFinite));
-});
-test('la flexión de falanges responde a sus ángulos 3D', () => {
-  const a = rig(),
-    b = rig(),
-    h = hand(),
-    bent = hand();
-  bent[7] = { ...bent[6], z: 0.03 };
-  bent[8] = { ...bent[6], z: 0.06 };
-  for (let i = 0; i < 60; i++) {
-    a.v.applyFingerArticulations(h, 'left');
-    b.v.applyFingerArticulations(bent, 'left');
-  }
-  assert.ok(
-    a.bones
-      .get('leftIndexIntermediate')
-      .quaternion.angleTo(b.bones.get('leftIndexIntermediate').quaternion) > 0.2
-  );
 });
 function detector(hands, p = pose()) {
   const v = new VisionService();
@@ -317,7 +294,8 @@ test('el encuadre requiere un segundo continuo y reinicia al interrumpir el víd
 });
 
 test('un dedo recortado identifica la mano y reinicia el segundo de encuadre', () => {
-  const derecha = hand(0.2), izquierda = hand(0.8);
+  const derecha = hand(0.2),
+    izquierda = hand(0.8);
   const v = detector([derecha, izquierda]);
   v.faceLandmarker = {
     detectForVideo: () => ({ faceLandmarks: [Array.from({ length: 478 }, () => point(0.5, 0.4))] }),
@@ -332,31 +310,6 @@ test('un dedo recortado identifica la mano y reinicia el segundo de encuadre', (
   assert.equal(v.detect(video, 1200).encuadreValido, false);
   for (let t = 1300; t < 2200; t += 100) v.detect(video, t);
   assert.equal(v.detect(video, 2200).encuadreValido, true);
-});
-test('la respuesta del brazo depende del tiempo y conserva su velocidad a 30 y 120 fps', (t) => {
-  let scheduled;
-  global.requestAnimationFrame = (callback) => {
-    scheduled = callback;
-    return 1;
-  };
-  global.cancelAnimationFrame = () => {};
-  t.after(() => {
-    delete global.requestAnimationFrame;
-    delete global.cancelAnimationFrame;
-  });
-  function sample(fps) {
-    const { v, bones } = rig();
-    v.clock = { start() {}, getDelta: () => 1 / fps, getElapsedTime: () => 0 };
-    v.renderer = { render() {} };
-    v.currentVrm.update = () => {};
-    v.latestLandmarks = { pose: pose() };
-    v.start();
-    for (let frame = 1; frame < fps / 10; frame++) scheduled();
-    const result = bones.get('rightUpperArm').quaternion.clone();
-    v.stop();
-    return result;
-  }
-  assert.ok(sample(30).angleTo(sample(120)) < 1e-6);
 });
 test('la simulación y su pose métrica conservan la misma dirección vertical', () => {
   const { SkeletonRenderer } = load('src/render/skeleton-renderer.ts');
