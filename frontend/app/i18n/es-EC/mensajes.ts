@@ -84,6 +84,24 @@ export const mensajes = {
   ) =>
     `Ubicación: ${ubicacion} • Movimiento: ${movimiento} • Forma: ${forma} • Palma: ${palma} • Expresión: ${expresion ? 'requerida' : 'neutra'}`,
 };
+export const investigacionMensajes = {
+  estadoActiva: (codigo: string, consentimiento: string) =>
+    `Activa · ${codigo} (${consentimiento})`,
+  estadoInactiva: 'Sesión inactiva (solo práctica local)',
+  cola: (total: number) => `Cola sin sincronizar: ${total}`,
+  sesionActiva: (codigo: string) => `Sesión de investigación activa para ${codigo}.`,
+  sesionCerrada: 'Sesión de investigación finalizada.',
+  sincronizacionOk: (ok: number, pendientes: number) =>
+    `Sincronizadas: ${ok}. Pendientes en cola: ${pendientes}.`,
+  colaExportada: (total: number) => `Cola JSONL exportada (${total} registros).`,
+  confirmarEliminar: 'Pulsa de nuevo «Borrar datos del participante» para confirmar.',
+  participanteEliminado: (codigo: string, ej: number) =>
+    `Datos eliminados para ${codigo} (${ej} ejecuciones).`,
+  anotacionGuardada: (veredicto: string) => `Anotación ciega registrada (${veredicto}).`,
+  seleccionaPendiente: 'Selecciona primero una ejecución pendiente de la lista.',
+  sinPendientes: 'No hay ejecuciones pendientes de revisión ciega.',
+  detallePendiente: (cuadros: number, fecha: string) => `${cuadros} cuadros · ${fecha}`,
+};
 export const mapa = {
   unidad: (unit: number) => 'UNIDAD ' + String(unit).padStart(2, '0'),
   nivel: (level: number) => 'NIVEL ' + level,

@@ -73,7 +73,14 @@ exports.boot = (options = {}) => {
         return this.attributes[name] ?? null;
       },
       addEventListener(name, fn) {
-        this.listeners[name] = fn;
+        // Como en el DOM, varios manejadores del mismo evento se ejecutan en orden.
+        const previous = this.listeners[name];
+        this.listeners[name] = previous
+          ? (...args) => {
+              const results = [previous(...args), fn(...args)];
+              return results.some((r) => r instanceof Promise) ? Promise.all(results) : undefined;
+            }
+          : fn;
       },
       appendChild(child) {
         this.children.push(child);
@@ -216,6 +223,8 @@ exports.boot = (options = {}) => {
     './render/skeleton-renderer': { SkeletonRenderer: Renderer },
     './anotador/annotation-panel': load('src/anotador/annotation-panel.ts'),
     './anotador/annotation-service': { AnnotationService: Annotation },
+    './investigacion/investigacion-service': load('src/investigacion/investigacion-service.ts'),
+    './investigacion/laboratorio-panel': load('src/investigacion/laboratorio-panel.ts'),
   };
   const source = fs.readFileSync(path.join(__dirname, '../src/main.ts'), 'utf8');
   const code = ts.transpileModule(source, {

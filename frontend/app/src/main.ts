@@ -7,6 +7,8 @@ import type { VisionRunner } from './vision/vision-runner';
 import type { VrmAvatarViewer } from './avatar/vrm-avatar-viewer';
 import { AnnotationService } from './anotador/annotation-service';
 import { createAnnotationPanel } from './anotador/annotation-panel';
+import { InvestigacionService } from './investigacion/investigacion-service';
+import { createLaboratorioPanel } from './investigacion/laboratorio-panel';
 import { instalarTrayectoria } from './progreso/trayectoria';
 import { instalarQuiosco } from './interfaz/quiosco';
 import { crearReto } from './reto/reto';
@@ -93,6 +95,14 @@ const annotation = createAnnotationPanel(document, new AnnotationService(), {
     isSimulating ||
     (cameraService.isRunning() && visionService?.getReadyStatus() === true && !visionFaulted),
 });
+const laboratorio = createLaboratorioPanel(document, new InvestigacionService(), {
+  ensurePractice: () => {
+    iniciarVisita();
+    if (activeUnit === null) void enterTheme(mapUnit ?? 1);
+  },
+  habilitado: () => !document.getElementById('authoring-tools')!.hidden,
+  ruta: window.location?.pathname,
+});
 const catalogoService = new CatalogoPlayerService();
 const probarSena = document.getElementById('probar-sena') as HTMLButtonElement;
 const practicaLsec = new PracticaLsec(
@@ -106,7 +116,8 @@ const practicaLsec = new PracticaLsec(
     if (fase) estado.dataset.estado = fase;
     else delete estado.dataset.estado;
     if (estado.textContent !== texto) estado.textContent = texto;
-  }
+  },
+  (captura) => laboratorio.registrarEvaluacion(captura)
 );
 const reconocimientoLibre = document.getElementById('reconocimiento-libre') as HTMLInputElement;
 const manoPreferida = document.getElementById('preferred-hand') as HTMLSelectElement;

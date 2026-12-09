@@ -447,6 +447,128 @@
         </div>
       </div>
     </section>
+
+    <section
+      id="investigacion-drawer"
+      hidden
+      class="anotador-drawer lab-drawer surface-card"
+      aria-labelledby="investigacion-drawer-title"
+    >
+      <div class="drawer-header">
+        <h2 id="investigacion-drawer-title">{{lab_titulo}}</h2>
+        <button
+          type="button"
+          id="btn-cerrar-investigacion"
+          class="btn btn-secondary btn-icon"
+          aria-label="{{cerrar_investigacion}}"
+        >
+          <span data-lucide="x"></span>
+        </button>
+      </div>
+      <div class="drawer-body lab-form">
+        <p id="lab-estado" class="lab-pill" role="status"></p>
+        <p id="lab-cola" class="lab-pill" role="status"></p>
+        <div class="form-field">
+          <label for="lab-pin">{{lab_pin}}</label>
+          <input id="lab-pin" type="password" inputmode="numeric" autocomplete="off" value="" />
+        </div>
+        <div class="form-field">
+          <label for="lab-seudonimo">{{lab_seudonimo}}</label>
+          <input
+            id="lab-seudonimo"
+            type="text"
+            autocomplete="off"
+            placeholder="{{lab_seudonimo_ejemplo}}"
+          />
+        </div>
+        <div class="form-field">
+          <label for="lab-consentimiento">{{lab_consentimiento}}</label>
+          <input
+            id="lab-consentimiento"
+            type="text"
+            autocomplete="off"
+            placeholder="{{lab_consentimiento_ejemplo}}"
+          />
+        </div>
+        <label class="check-control" for="lab-confirmar-consentimiento">
+          <span>{{lab_confirmar_consentimiento}}</span>
+          <input id="lab-confirmar-consentimiento" class="touch-checkbox" type="checkbox" />
+        </label>
+        <div class="lab-actions">
+          <button id="btn-lab-iniciar" type="button" class="btn btn-primary">
+            {{lab_iniciar}}
+          </button>
+          <button id="btn-lab-cerrar" type="button" class="btn btn-secondary" hidden>
+            {{lab_cerrar}}
+          </button>
+          <button id="btn-lab-sincronizar" type="button" class="btn btn-secondary">
+            {{lab_sincronizar}}
+          </button>
+          <button id="btn-lab-exportar" type="button" class="btn btn-secondary">
+            {{lab_exportar_offline}}
+          </button>
+        </div>
+        <div class="lab-danger">
+          <p class="lab-danger-label">{{lab_zona_riesgo}}</p>
+          <button id="btn-lab-eliminar" type="button" class="btn btn-secondary btn-danger">
+            {{lab_eliminar_participante}}
+          </button>
+        </div>
+        <p id="lab-msg" class="metric-note" role="status"></p>
+      </div>
+    </section>
+
+    <section
+      id="anotacion-ciega-drawer"
+      hidden
+      class="anotador-drawer lab-drawer surface-card"
+      aria-labelledby="anotacion-ciega-drawer-title"
+    >
+      <div class="drawer-header">
+        <h2 id="anotacion-ciega-drawer-title">{{ciego_titulo}}</h2>
+        <button
+          type="button"
+          id="btn-cerrar-ciego"
+          class="btn btn-secondary btn-icon"
+          aria-label="{{cerrar_ciego}}"
+        >
+          <span data-lucide="x"></span>
+        </button>
+      </div>
+      <div class="drawer-body lab-form">
+        <button id="btn-ciego-cargar" type="button" class="btn btn-secondary">
+          {{ciego_cargar}}
+        </button>
+        <div id="ciego-pendientes" class="blind-list"></div>
+        <div class="form-field">
+          <label for="ciego-especialista">{{ciego_especialista}}</label>
+          <input id="ciego-especialista" type="text" value="{{ciego_especialista_valor}}" />
+        </div>
+        <div class="form-field">
+          <label for="ciego-parametro">{{ciego_parametro_opcional}}</label>
+          <select id="ciego-parametro">
+            <option value="">{{ciego_ninguno}}</option>
+            <option value="queirema_configuracion">{{param_queirema}}</option>
+            <option value="kinema_orientacion">{{param_kinema}}</option>
+            <option value="toponema_ubicacion">{{param_toponema}}</option>
+            <option value="kinesema_movimiento">{{param_kinesema}}</option>
+            <option value="prosoponema_no_manual">{{param_prosoponema}}</option>
+          </select>
+        </div>
+        <div class="verdict-group">
+          <button id="btn-ciego-correcta" type="button" class="btn btn-primary">
+            {{ciego_correcta}}
+          </button>
+          <button id="btn-ciego-parcial" type="button" class="btn btn-secondary">
+            {{ciego_parcial}}
+          </button>
+          <button id="btn-ciego-incorrecta" type="button" class="btn btn-secondary">
+            {{ciego_incorrecta}}
+          </button>
+        </div>
+        <p id="ciego-msg" class="metric-note" role="status"></p>
+      </div>
+    </section>
   </div>
   <dialog
     id="reemplazar-toma"

@@ -8,6 +8,7 @@ import type {
 } from '../../../../contracts/typescript/visena-lsec.types';
 import type { VistaResultado } from './resultado';
 import type { HolisticFrameLandmarks } from '../render/skeleton-renderer';
+import type { CapturaEvaluada } from '../investigacion/laboratorio-panel';
 
 type EstadoVivo =
   | 'espera'
@@ -56,7 +57,8 @@ export class PracticaLsec {
     private vista?: VistaResultado,
     private alTerminarCaptura?: () => void,
     private alRegistrarPractica?: (id: string, nota?: number) => boolean,
-    private alCompararEnVivo?: (texto: string, estado?: EstadoVivo) => void
+    private alCompararEnVivo?: (texto: string, estado?: EstadoVivo) => void,
+    private alEvaluar?: (captura: CapturaEvaluada) => void
   ) {}
 
   private indicar(estado: EstadoVivo, texto: string) {
@@ -351,6 +353,12 @@ export class PracticaLsec {
       const premio =
         id && (nota !== undefined || r.similitud) ? this.alRegistrarPractica?.(id, nota) : false;
       this.vista?.mostrar(r, premio);
+      if (objetivo && 'ejecucion' in r && r.ejecucion)
+        this.alEvaluar?.({
+          idReferencia: objetivo,
+          resultado: r.ejecucion.resultado,
+          frames: intento.frames,
+        });
     } catch (error) {
       if (!control.signal.aborted) {
         this.vista?.limpiar('error');

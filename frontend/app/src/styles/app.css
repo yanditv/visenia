@@ -5,6 +5,7 @@
 @import './tematicas.css';
 @import './practica.css';
 @import './anotador.css';
+@import './laboratorio.css';
 @import './quiosco.css';
 
 @source '../../index.html';
