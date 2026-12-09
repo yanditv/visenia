@@ -43,6 +43,15 @@ export function crearDesglose(doc: Document, r: PracticaGuardada['resultado']) {
     fila.append(concepto, dato);
     lista.appendChild(fila);
   }
+  if (evaluacion?.coordinacion_desviacion != null) {
+    const fila = doc.createElement('div');
+    const etiqueta = doc.createElement('dt');
+    etiqueta.textContent = 'Desviación entre muñecas';
+    const dato = doc.createElement('dd');
+    dato.textContent = formato.format(evaluacion.coordinacion_desviacion) + ' anchuras de hombros';
+    fila.append(etiqueta, dato);
+    lista.appendChild(fila);
+  }
   detalle.append(titulo, lista);
   const aplicada = evaluacion?.calibracion_aplicada;
   const nota = doc.createElement('p');
@@ -63,7 +72,7 @@ export function crearDesglose(doc: Document, r: PracticaGuardada['resultado']) {
     }
   } else {
     nota.textContent =
-      'La nota es el promedio de similitud con la plantilla en los aspectos medidos.';
+      'Estos valores comparan la geometría de tu ejecución con la guía. La evaluación lingüística requiere una referencia calibrada.';
   }
   detalle.appendChild(nota);
   return detalle;

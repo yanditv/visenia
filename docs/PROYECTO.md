@@ -2,9 +2,9 @@
 
 ## Alcance
 
-Viseña permite practicar una seña aislada con cámara, reproducir una guía en avatar VRM o esqueleto y recibir una nota de similitud, consejos y resaltado del espejo. Las 40 referencias experimentales están organizadas en cuatro unidades. Otras temáticas de la interfaz se habilitan al incorporar sus referencias.
+Viseña permite practicar una seña aislada con cámara, observar la referencia en un avatar VRM y recibir una nota de similitud con consejos por parámetro. Las 40 referencias experimentales están organizadas en cuatro unidades. Otras temáticas de la interfaz se habilitan al incorporar sus referencias.
 
-La aplicación atiende práctica dirigida, reconocimiento libre, anotación y exportación de referencias, historial por navegador, progreso y exportación de resultados. La calificación educativa usa referencias publicadas con calibración propia. La aceptación de las 40 referencias, las variantes lingüísticas, la reconocibilidad del avatar y la precisión con participantes independientes requieren revisión humana.
+El quiosco ofrece observación guiada, práctica dirigida, reconocimiento libre, reto de vocabulario y avance de la visita. La edición de referencias se habilita en una instalación interna. La calificación educativa usa referencias publicadas con calibración propia. La aceptación de las 40 referencias, las variantes lingüísticas, la reconocibilidad del avatar y la precisión con participantes independientes requieren revisión humana.
 
 ## Estructura
 
@@ -24,12 +24,12 @@ backend/
   tests/                     # API, paridad y persistencia
 frontend/
   app/
-    views/                   # inicio, mapa, práctica, historial y cabecera
+    views/                   # bienvenida, actividades, mapa, práctica y avance
     src/
       catalogo/              # referencias, temáticas y selección de niveles
       practica/              # captura, evaluación y vista de resultados
-      progreso/              # historial, exportación, meta diaria, racha y XP
-      interfaz/              # animaciones, iconos y menús de cabecera
+      progreso/              # misión, puntos e insignia en memoria
+      interfaz/              # navegación, iconos y ciclo de vida del quiosco
       anotador/              # anotación y descarga de referencias
       preferencias/          # tamaño de texto, contraste y mano dominante
       camera/ vision/ render/ avatar/  # servicios multimedia
@@ -46,23 +46,19 @@ docs/                        # proyecto, API y fuentes
 
 Vite compone las vistas y compila Tailwind. Los componentes de cada función consumen el cliente HTTP de `contracts/typescript/`. Los estilos del avatar y del espejo incluyen reglas específicas para sus superficies de renderizado.
 
-Motion anima la aparición de vistas, menús y resultados. El módulo de interfaz respeta la preferencia de movimiento reducido del sistema. Lucide aporta los iconos de los controles. Vite empaqueta ambas bibliotecas con la aplicación.
+Lucide aporta los iconos y las transiciones CSS respetan la preferencia de movimiento reducido.
 
-FastAPI valida las solicitudes y traduce errores. Los casos de uso coordinan la evaluación, el almacenamiento y el coach. El dominio geométrico comparte convenciones y pruebas de paridad con el motor TypeScript. El repositorio guarda resultados mediante transacciones.
+FastAPI valida las solicitudes y evalúa en memoria. El dominio geométrico comparte convenciones y pruebas de paridad con el motor TypeScript. La API histórica con persistencia se mantiene en una aplicación separada. [Instalación y privacidad del quiosco](QUIOSCO.md)
 
 Docker conserva el nombre de proyecto `deploy` y el volumen `deploy_pgdata`. La configuración existente está en `deploy/.env`.
 
 ## Recorrido de una práctica
 
-MediaPipe se ejecuta en el navegador y produce puntos de manos y pose y coeficientes faciales. Three.js, Kalidokit y three-vrm animan el avatar. El espejo dibuja los puntos en coordenadas de la cámara y aplica el efecto visual de espejo.
+MediaPipe se ejecuta en el navegador y produce puntos de manos y pose y coeficientes faciales. Three.js y three-vrm orientan cada falange según la dirección de sus puntos. La guía conserva la mano anatómica de la referencia y el espejo refleja el movimiento de la persona. En navegadores compatibles, un worker prepara MediaPipe con una imagen vacía mientras se reproduce la guía y procesa un cuadro de cámara a la vez durante la toma. Al entrar se reproduce el avatar guía. «Practicar con cámara» activa la cámara en segundo plano y el seguimiento. Tras la cuenta de tres segundos, el avatar refleja al usuario y comienza la toma. Terminar o cancelar la toma libera la cámara y vuelve a la guía.
 
-El cliente envía los puntos a POST /api/v1/lsec/practicas. El backend segmenta el gesto, normaliza posiciones por el ancho de hombros y compara trayectorias con DTW. La práctica dirigida compara con el ID elegido. El modo libre ordena hasta tres coincidencias. La configuración de dedos y la orientación se comparan junto con posición y recorrido. La expresión facial interviene cuando una referencia define ese requisito.
+El cliente envía puntos a `POST /api/v1/lsec/evaluaciones?segmentar=true` en la práctica dirigida y a `POST /api/v1/lsec/reconocimientos?segmentar=true` en la libre. El motor segmenta el gesto, normaliza posiciones por el ancho de hombros y compara trayectorias mediante DTW. La expresión facial interviene cuando la referencia la requiere.
 
-El servicio calcula la nota, guarda el resultado en una transacción y responde. Si se pierde la conexión, **Reintentar** reenvía la misma toma y el mismo identificador. Si el intento ya está guardado, el servidor devuelve su resultado aunque el catálogo esté temporalmente fuera de servicio. Salir de la práctica descarta la toma en memoria.
-
-Si la toma supera el tamaño permitido o contiene datos inválidos, la pantalla explica el rechazo y permite grabar otra. Al recuperar la conexión, el navegador actualiza la meta diaria, la racha, los XP y el historial que esté abierto.
-
-El reproductor y el espejo pueden utilizar recursos ya almacenados sin red. El reproductor valida las referencias publicadas antes de guardarlas en el navegador. Si la descarga falla o llega dañada, intenta abrir la última copia válida. Comparar y guardar una práctica necesita el backend accesible. El motor TypeScript permanece como implementación de referencia para paridad y consumidores locales.
+Ante un corte de red, **Reintentar** vuelve a enviar la toma que está en memoria. Salir cancela la solicitud y descarta la toma. La PWA abre el frontend y las guías en caché sin conexión. La evaluación y las plantillas de guía aún sin descargar necesitan la API.
 
 ## Calificación
 
@@ -70,48 +66,24 @@ La nota de similitud usa 100 × 2^(−distancia/escala) por parámetro y promedi
 
 Los umbrales verde y rojo de una referencia calibrada producen puntaje educativo, zonas de corrección, aprobación y estrellas. Una captura insuficiente tiene nota nula. Las referencias experimentales producen similitud. Las 40 referencias incluidas siguen siendo experimentales.
 
-## Persistencia e identidad
+## Avance y privacidad
 
-Docker utiliza PostgreSQL 16 con un volumen persistente. El desarrollo local utiliza SQLite en backend/data/visenia.sqlite3 cuando DATABASE_URL está ausente. El esquema se crea al iniciar la API. La tabla schema_migrations registra la versión aplicada. La inicialización de PostgreSQL usa un bloqueo transaccional para coordinar varios procesos.
+La aplicación pública mantiene en memoria la mejor nota de las señas practicadas y las respuestas correctas distintas del reto. Cada primera práctica con nota vale 10 puntos y cada seña identificada por primera vez vale 5 puntos. Cada 30 puntos sube el nivel de exploración. Terminar la visita o superar el plazo de inactividad borra ese estado.
 
-La tabla practices conserva identificador del intento, hash de la clave del navegador, hash de la solicitud, fecha UTC, tipo de práctica, ID y glosa de referencia, puntaje, resultado y métricas agregadas. El repositorio indexa propietario y fecha. Las solicitudes concurrentes con el mismo ID generan un solo registro. Reutilizar un ID con otro contenido devuelve 409.
+La API pública `app.main:app` carga las referencias institucionales desde los archivos configurados. El navegador conserva en caché recursos de la aplicación y referencias públicas verificadas. La cámara se detiene al salir y las respuestas de evaluación del quiosco omiten los puntos capturados.
 
-Los videos y las coordenadas de participantes permanecen fuera de la base. En los resultados persistidos, frames_ejecucion es un arreglo vacío. El diagnóstico guarda dimensiones, duración y cantidad de cuadros.
-
-Cada navegador genera una clave aleatoria de 256 bits y la conserva en localStorage. La API recibe X-Participant-Key y guarda su hash. Todas las consultas y exportaciones filtran por esa identidad. Borrar los datos del navegador pierde el acceso a ese historial. Quien tenga la clave puede consultar sus resultados. Esta entrega utiliza identidad por navegador y carece de cuentas y recuperación de contraseña. En equipos compartidos, cada perfil del navegador comparte su historial con quienes utilicen ese perfil.
-
-Los JSON y CSV exportados incluyen resultados y métricas. Las exportaciones se entregan por lotes desde la base. La API responde Cache-Control no-store para historial, progreso y exportación.
-
-## Experiencia de práctica
-
-Cada intento guardado con nota suma 10 XP. Una captura insuficiente queda registrada sin sumar puntos. La meta diaria cuenta tres intentos calificados. La racha se calcula con los días consecutivos de práctica en la hora del Ecuador continental. El mapa muestra la mejor nota por seña y el inicio sugiere la próxima seña sin calificación.
-
-El nivel de práctica empieza en 1 y sube cada 100 XP. El reto de vocabulario reconoce la primera seña con nota y los hitos de 5, 10, 20 y 40 señas distintas. Repetir una seña suma experiencia y cuenta una sola vez para el reto. El progreso incluye las prácticas anteriores de ese navegador.
-
-El espejo indica si necesitas centrar el rostro, mostrar ambos hombros o meter una mano completa en la imagen. Comprueba los 21 puntos de cada mano requerida y pide un segundo de encuadre continuo. En las prácticas dirigidas de una mano, la segmentación busca el tramo de la mano que corresponde a la referencia o la alternativa permitida.
-
-El resultado presenta primero el consejo del evaluador. **Ampliar con Groq** envía el modo de práctica, el parámetro que conviene practicar y la observación del evaluador para generar un consejo breve en español. El evaluador local calcula el puntaje y la clasificación. La consulta requiere la credencial del navegador y se reserva por intento para evitar solicitudes simultáneas. El consejo generado se guarda y se reutiliza. Si Groq devuelve un error o se alcanza el límite de uso, se conserva el consejo local y se puede volver a solicitar después de un minuto.
-
-Para activar el coach, guarda una clave de una organización en el plan Free de Groq en `GROQ_API_KEY`, dentro de `deploy/.env`. El backend usa `openai/gpt-oss-20b` mediante la API alojada de Groq. El plan Free aplica límites de solicitudes y tokens a la organización. La clave solo se usa en el backend. [API de Groq](https://console.groq.com/docs/api-reference) · [Límites del plan](https://console.groq.com/docs/rate-limits) · [Facturación](https://console.groq.com/docs/billing-faqs)
-
-Después de guardar la clave, recrea el servicio desde la raíz del proyecto.
-
-```powershell
-docker compose --env-file deploy/.env -f deploy/docker-compose.yml up -d api
-```
-
-En desarrollo directo, configura las variables en el entorno de FastAPI.
+La API histórica `app.legacy:app` conserva el almacenamiento, la autorización por clave del navegador y el coach asociado al intento para instalaciones internas separadas. La tabla `practices` mantiene el hash de la clave, la fecha, el resultado y las métricas agregadas. Los respaldos existentes siguen bajo la política institucional. [Separación del entorno interno](QUIOSCO.md)
 
 ## Configuración
 
 | Variable | Uso |
 | --- | --- |
-| DATABASE_URL | Conexión PostgreSQL. Docker la construye con las variables de .env. |
-| VISENA_SQLITE_PATH | Ruta SQLite opcional para desarrollo. |
+| DATABASE_URL | Conexión PostgreSQL para la API histórica interna. |
+| VISENA_SQLITE_PATH | Ruta SQLite para la API histórica interna y sus pruebas. |
 | VISENA_LSEC_DRAFTS | Paquete experimental alternativo. Por defecto utiliza backend/resources/lsec-experimental.json. Una cadena vacía deshabilita los borradores. |
 | VISENA_LSEC_CATALOG | Archivo de referencias revisadas. Por defecto backend/data/lsec/catalogo.json. |
 | CORS_ORIGINS | Orígenes permitidos, separados por comas. |
-| GROQ_API_KEY | Clave opcional de Groq. Para uso gratuito, utiliza una organización en el plan Free. |
+| GROQ_API_KEY | Clave opcional del coach de una instalación histórica interna. |
 | VISENA_API_ORIGIN | Destino del proxy de Vite. Por defecto http://127.0.0.1:8000. |
 
 El despliegue usa el mismo origen HTTPS para front y API. Las peticiones de captura admiten hasta 10 MiB, entre 4 y 300 cuadros y hasta 20 segundos. Las pistas requieren cobertura continua suficiente para obtener una nota.
@@ -141,7 +113,7 @@ cd C:\Visenia\visenia\frontend
 bun run --cwd app dev
 ~~~
 
-Abre [la aplicación de desarrollo](http://127.0.0.1:5173). La API y el historial usan SQLite salvo que configures PostgreSQL. La documentación interactiva está en /docs y la especificación en /openapi.json.
+Abre [la aplicación de desarrollo](http://127.0.0.1:5173). La API pública evalúa sin base de datos. La documentación interactiva está en /docs y la especificación en /openapi.json.
 
 ## Pruebas
 
@@ -171,6 +143,8 @@ bun contracts/typescript/verificar-lote.ts https://localhost
 
 El ensayo debe reconocer y calificar las 40 referencias al reinyectar sus propios puntos, con coincidencia entre motores. Ese resultado comprueba la integración y necesita complementarse con muestras de otros señantes para medir exactitud.
 
+La opción `--variar-captura` añade una segunda pasada con segmentación automática. Desplaza y reduce el tamaño de la figura en la imagen, alarga los tiempos un 15 % y omite uno de cada tres cuadros en segmentos de siete cuadros o más. El informe distingue aciertos, errores y abstenciones sobre esas variaciones sintéticas de las plantillas.
+
 ### Validación con capturas independientes
 
 Para medir el reconocimiento libre, reúne tomas de señantes distintos de quienes aportaron las plantillas o la calibración. Pide a una persona competente en LSEC que etiquete la seña realizada antes de consultar las sugerencias del motor. Cada archivo contiene una toma en formato `Intento` de la API. Usa tomas completas para evaluar también la segmentación automática. Una toma con segmento explícito evalúa el reconocimiento en ese intervalo.
@@ -190,7 +164,7 @@ Desde `backend`, ejecuta el validador con la misma configuración de catálogo q
 ./.venv/Scripts/python.exe -m scripts.validar_reconocimiento ruta/al/manifiesto.json
 ```
 
-El informe identifica las versiones de motor y catálogo. Calcula la fracción de señas conocidas que aparecen en primera posición y entre las tres sugerencias. El denominador incluye las tomas conocidas que quedaron sin candidatas. También informa los recuentos por seña, las confusiones y cuántas tomas ajenas recibieron una sugerencia. El reconocimiento libre actual propone la coincidencia más cercana cuando hay señales medibles. Conviene leer los resultados de tomas ajenas junto con la exactitud y el número de muestras por seña.
+El informe identifica las versiones de motor y catálogo. La exactitud en primera posición y entre las tres sugerencias incluye todas las tomas conocidas, también las que quedaron sin candidatas. La precisión de las sugerencias divide los aciertos en primera posición entre todas las tomas con sugerencia, incluidas las ajenas al catálogo. La cobertura indica qué fracción de las tomas conocidas recibió sugerencia. El informe incluye los resultados por estado, las confusiones y las señas sin muestras. Una métrica con denominador cero aparece como `null`.
 
 ## Referencias nuevas
 
@@ -215,7 +189,7 @@ docker compose --env-file deploy/.env -f deploy/docker-compose.yml stop
 
 El comando stop conserva los datos. Para aplicar cambios del backend usa up -d --build. Para cambios de interfaz ejecuta bun run --cwd frontend build y vuelve a abrir las pestañas.
 
-Para respaldar PostgreSQL sin que PowerShell convierta bytes, escribe primero dentro del contenedor y copia el archivo:
+Con PostgreSQL histórico en funcionamiento, escribe el respaldo dentro del contenedor y copia el archivo para preservar sus bytes:
 
 ~~~powershell
 docker compose --env-file deploy/.env -f deploy/docker-compose.yml exec db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc -f /tmp/visenia-backup.dump'
@@ -226,6 +200,6 @@ La restauración se realiza con pg_restore en una base elegida para recuperació
 
 ## Diagnóstico
 
-/api/health indica que la aplicación está viva. /api/ready comprueba el acceso al esquema persistente y devuelve 503 cuando falla. Un fallo de almacenamiento impide anunciar una práctica como guardada. Los detalles internos de conexión quedan fuera de la respuesta.
+En la API pública, /api/health indica que el proceso está activo y /api/ready comprueba el catálogo. En la API histórica interna, /api/ready comprueba el almacenamiento y devuelve 503 cuando no está disponible.
 
 Si faltan niveles, comprueba el catálogo y las rutas configuradas. Si una toma carece de calificación, revisa la continuidad de manos y hombros. Una similitud baja requiere revisar la comparación y las referencias. La precisión general del reconocedor, la revisión lingüística y las pruebas con participantes siguen siendo trabajo de validación del producto.

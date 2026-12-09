@@ -23,23 +23,20 @@ services:
     container_name: visenia-fastapi-backend
     restart: unless-stopped
     environment:
-      - DATABASE_URL=postgresql://${POSTGRES_USER:-visenia}:${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en deploy/.env}@db:5432/${POSTGRES_DB:-visenia_db}
       - ENVIRONMENT=development
-      - GROQ_API_KEY=${GROQ_API_KEY:-}
+      - VISENA_LSEC_MOTOR=${VISENA_LSEC_MOTOR:-vecino}
       - VISENA_LSEC_DRAFTS=${VISENA_LSEC_DRAFTS-/workspace/backend/resources/lsec-experimental.json}
     volumes:
       - ../backend/data/lsec:/workspace/backend/data/lsec:ro
-    depends_on:
-      db:
-        condition: service_healthy
 
   db:
     image: postgres:16-alpine
+    profiles: ['legacy']
     container_name: visenia-postgres-db
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-visenia}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en deploy/.env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
       POSTGRES_DB: ${POSTGRES_DB:-visenia_db}
     volumes:
       - pgdata:/var/lib/postgresql/data

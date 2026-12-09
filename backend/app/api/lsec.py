@@ -14,8 +14,9 @@ from app.contracts.lsec import (
     Recognition,
     Template,
 )
-from app.domain.lsec.evaluation import evaluate, recognize, segment_capture
-from app.domain.lsec.lsec_catalog import Catalog, inventory
+from app.domain.lsec.evaluation import evaluate, reviewed_dynamic, segment_capture
+from app.domain.lsec.lsec_catalog import Catalog, CatalogError, inventory
+from app.domain.lsec.multireferencia import recognize_public
 
 router = APIRouter(prefix="/api/v1/lsec", tags=["LSEC"], route_class=LandmarkRoute)
 
@@ -81,6 +82,7 @@ def template(id_referencia: str, catalog: Catalog = Depends(available_catalog)):
         intervalo_video_ms=reference.source_interval,
         permite_alternancia_manual=reference.allow_hand_switch,
         rostro_requerido=reference.facial_required,
+        movimiento_dinamico=reviewed_dynamic(reference) if reference.published else None,
         blendshapes_clave=list(reference.facial_keys),
         calibracion=reference.calibration,
     )
@@ -95,7 +97,10 @@ def segment_endpoint(attempt: Attempt):
 def recognition_endpoint(
     attempt: Attempt, segmentar: bool = False, catalog: Catalog = Depends(available_catalog)
 ):
-    return recognize(attempt, catalog, segmentar)
+    try:
+        return recognize_public(attempt, catalog, segmentar)
+    except CatalogError:
+        raise HTTPException(503, detail={"codigo": "motor_no_disponible"}) from None
 
 
 @router.post("/evaluaciones", response_model=Evaluation, response_model_exclude_unset=True)
@@ -104,4 +109,7 @@ def evaluation_endpoint(
     segmentar: bool = False,
     catalog: Catalog = Depends(available_catalog),
 ):
-    return evaluate(attempt, catalog, segmentar)
+    result = evaluate(attempt, catalog, segmentar)
+    if attempt.modo == "kiosco" and result.ejecucion:
+        result.ejecucion.frames_ejecucion = []
+    return result

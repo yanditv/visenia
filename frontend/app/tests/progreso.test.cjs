@@ -1,48 +1,35 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const load = require('./load-ts.cjs');
-const cliente = load('../../contracts/typescript/cliente-lsec.ts');
-const { instalarTrayectoria } = load('src/progreso/trayectoria.ts');
+const { instalarTrayectoria } = require('./load-ts.cjs')('src/progreso/trayectoria.ts');
 
-test('los niveles usan XP guardados y los hitos cuentan señas distintas con nota', async (t) => {
-  let xp = 0;
-  const senas = [];
-  t.mock.method(cliente, 'clienteLsec', () => ({
-    trayectoria: async () => ({ xp, hoy: 0, meta_diaria: 3, racha: 0 }),
-    progreso: async () => ({ senas }),
-  }));
-  const elementos = new Map();
-  function elemento(id) {
-    if (!elementos.has(id)) elementos.set(id, new EventTarget());
-    return elementos.get(id);
-  }
-  const ventana = new EventTarget();
-  const esperar = () => new Promise((resolve) => setImmediate(resolve));
-  instalarTrayectoria({ getElementById: elemento }, ventana, () => {});
-  await esperar();
-  assert.match(elemento('nivel-valor').textContent, /1$/);
-  assert.match(elemento('reto-nota').textContent, /primera nota/);
-  async function guardar() {
-    ventana.dispatchEvent(new Event('visenia:practice-saved'));
-    await esperar();
-  }
-  xp = 90;
-  senas.push(
-    { id_referencia: 'ref-uno', mejor: 0 },
-    { id_referencia: 'ref-uno', mejor: 80 },
-    { id_referencia: 'ref-dos', mejor: null }
-  );
-  await guardar();
-  assert.equal(elemento('nivel-progreso').value, 90);
-  assert.equal(elemento('reto-valor').textContent, '1 seña con nota');
-  assert.match(elemento('reto-nota').textContent, /5 señas/);
-  xp = 100;
-  await guardar();
-  assert.match(elemento('nivel-valor').textContent, /2$/);
-  assert.equal(elemento('nivel-progreso').value, 0);
-  assert.match(elemento('nivel-nota').textContent, /100 XP/);
-  for (let i = 1; i < 40; i++) senas.push({ id_referencia: 'ref-n' + i, mejor: 75 });
-  xp = 500;
-  await guardar();
-  assert.match(elemento('reto-nota').textContent, /Completaste el reto de 40/);
+test('el avance reconoce señas distintas y se borra al terminar la visita', () => {
+  const elements = new Map();
+  const el = (id) => {
+    if (!elements.has(id)) elements.set(id, {});
+    return elements.get(id);
+  };
+  let notas;
+  const visita = instalarTrayectoria({ getElementById: el }, (value) => (notas = value));
+  assert.equal(el('visit-points-total').textContent, '0');
+  assert.equal(visita.practicar('ref-uno', 0), true);
+  assert.equal(visita.practicar('ref-uno', 80), false);
+  visita.practicar('ref-uno', 25);
+  assert.equal(notas.get('ref-uno'), 80);
+  assert.equal(visita.identificar('ref-dos'), true);
+  assert.equal(visita.identificar('ref-dos'), false);
+  assert.equal(el('visit-points-total').textContent, '15');
+  visita.practicar('ref-tres');
+  assert.equal(notas.has('ref-tres'), true);
+  assert.equal(notas.get('ref-tres'), undefined);
+  assert.equal(visita.practicar('ref-tres', 70), false);
+  visita.practicar('ref-cuatro', 75);
+  visita.completar('ojo-atento');
+  assert.match(el('visit-mission-note').textContent, /Misión completada/);
+  assert.match(el('visit-badge').textContent, /conseguida/);
+  assert.equal(el('visit-level').textContent, 'Nivel 2 de exploración');
+  visita.reiniciar();
+  assert.deepEqual([...notas], []);
+  assert.equal(el('visit-points-total').textContent, '0');
+  assert.equal(el('visit-identified').textContent, '0');
+  assert.doesNotMatch(el('visit-badge').textContent, /conseguida/);
 });

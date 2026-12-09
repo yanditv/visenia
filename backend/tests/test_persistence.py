@@ -8,7 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 from test_lsec_api import attempt, frames, pack, record
 
-from app.main import app
+from app.legacy import app
 
 
 @pytest.fixture
@@ -148,6 +148,18 @@ def test_unavailable_store_reports_service_error(practice_client, monkeypatch, t
     response = practice_client.post("/api/v1/lsec/practicas", json=take(), headers=KEY)
     assert response.status_code == 503
     assert "captura" not in response.text
+
+
+def test_unmatched_free_attempt_is_saved_without_gloss_or_xp(practice_client):
+    client = practice_client
+    payload = take(id_referencia=None, frames=frames(0.48))
+    path = "/api/v1/lsec/practicas"
+    saved = client.post(path, headers=KEY, json=payload).raise_for_status().json()
+    assert saved["resultado"]["estado"] == "sin_coincidencia"
+    assert saved["resultado"]["similitud"] is None
+    assert saved["id_referencia"] is None and saved["glosa"] is None
+    assert client.get(path, headers=KEY).json()["intentos"] == [saved]
+    assert client.get("/api/v1/lsec/trayectoria", headers=KEY).json()["xp"] == 0
 
 
 def test_retired_video_routes_are_removed(practice_client):

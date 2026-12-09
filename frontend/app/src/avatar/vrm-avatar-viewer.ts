@@ -36,6 +36,7 @@ export class VrmAvatarViewer {
 
   private overrideBones = new Set<string>();
   private frameScale = 1;
+  private mirrored = true;
 
   // Estado dinámico de landmarks recibidos
   private latestLandmarks: HolisticFrameLandmarks | null = null;
@@ -47,7 +48,7 @@ export class VrmAvatarViewer {
 
     // 1. Escena con fondo oscuro coherente con el tema de la app
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x0b1120);
+    this.scene.background = new THREE.Color(0x1a1a1a);
 
     // 2. Cámara enfocando busto, cabeza y brazos (campo visual calibrado para lengua de señas)
     this.camera = new THREE.PerspectiveCamera(32.0, w / h, 0.1, 20.0);
@@ -57,7 +58,7 @@ export class VrmAvatarViewer {
     // 3. Renderizador WebGL — el canvas se inyecta en el contenedor
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
     this.renderer.setSize(w, h);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.container.appendChild(this.renderer.domElement);
     this.resize(w, h);
@@ -139,7 +140,8 @@ export class VrmAvatarViewer {
   /**
    * Actualiza los landmarks activos para retargeting en el siguiente frame.
    */
-  public updatePose(landmarks: HolisticFrameLandmarks): void {
+  public updatePose(landmarks: HolisticFrameLandmarks, mirrored = true): void {
+    this.mirrored = mirrored;
     this.latestLandmarks = landmarks;
   }
 
@@ -151,13 +153,19 @@ export class VrmAvatarViewer {
     this.isAnimating = true;
     this.clock.start();
 
-    const animate = () => {
+    // A 120/144 Hz screen need not submit duplicate GPU work for 15–30 Hz source motion.
+    let nextDraw = 0;
+    const animate = (now = 0) => {
       if (!this.isAnimating) return;
       this.animationFrame = requestAnimationFrame(animate);
 
+      if (now > 0) {
+        if (now + 0.5 < nextDraw) return;
+        nextDraw = Math.max(nextDraw + 1000 / 60, now);
+      }
       const delta = this.clock.getDelta();
       this.frameScale = Math.min(Math.max(delta, 0), 0.1) * 60;
-      const elapsed = this.clock.getElapsedTime();
+      const elapsed = this.clock.elapsedTime;
 
       if (this.currentVrm) {
         const hasLiveInput =
@@ -209,16 +217,19 @@ export class VrmAvatarViewer {
     const metric = !!landmarks.poseWorld?.length;
     const pose = metric ? landmarks.poseWorld : landmarks.pose;
     const aspect = metric ? 1 : (landmarks.imageAspect ?? 1);
+    const mirrored = this.mirrored !== false;
+    const horizontal = mirrored ? -1 : 1;
     const direction = (from: LandmarkPoint, to: LandmarkPoint) =>
       new THREE.Vector3(
-        -(to.x - from.x) * aspect,
+        horizontal * (to.x - from.x) * aspect,
         -(to.y - from.y),
         -((to.z ?? 0) - (from.z ?? 0)) * aspect
       );
-    for (const [side, shoulder, elbow, wrist] of [
-      ['right', 11, 13, 15],
-      ['left', 12, 14, 16],
+    for (const [input, shoulder, elbow, wrist] of [
+      ['left', 11, 13, 15],
+      ['right', 12, 14, 16],
     ] as const) {
+      const side = mirrored ? (input === 'right' ? 'left' : 'right') : input;
       const axis = new THREE.Vector3(side === 'right' ? -1 : 1, 0, 0);
       const upperName = (side + 'UpperArm') as VRMHumanBoneName;
       const lowerName = (side + 'LowerArm') as VRMHumanBoneName;
@@ -256,7 +267,7 @@ export class VrmAvatarViewer {
         this.rigBoneQuat(upperName, rest, 0.2);
         this.rigBoneQuat(lowerName, new THREE.Quaternion(), 0.25);
       }
-      const hand = side === 'right' ? landmarks.leftHand : landmarks.rightHand;
+      const hand = input === 'left' ? landmarks.leftHand : landmarks.rightHand;
       if (hand?.length === 21)
         this.applyFingerArticulations(hand, side, landmarks.imageAspect ?? 1);
       else this.relaxFingers(side);
@@ -293,7 +304,7 @@ export class VrmAvatarViewer {
     const sign = side === 'right' ? 1 : -1;
     const vector = (a: number, b: number) =>
       new THREE.Vector3(
-        -(hand[b].x - hand[a].x) * aspect,
+        (this.mirrored === false ? 1 : -1) * (hand[b].x - hand[a].x) * aspect,
         -(hand[b].y - hand[a].y),
         -((hand[b].z ?? 0) - (hand[a].z ?? 0)) * aspect
       );
@@ -340,41 +351,44 @@ export class VrmAvatarViewer {
         wrist.parent.updateWorldMatrix(true, false);
         target.premultiply(wrist.parent.getWorldQuaternion(new THREE.Quaternion()).invert());
       }
-      wrist.quaternion.slerp(target, 1 - Math.pow(1 - 0.35, this.frameScale ?? 1));
+      wrist.quaternion.slerp(target, this.response(0.55));
     }
-    const angle = (a: number, b: number, c: number) => {
-      const incoming = vector(a, b),
-        outgoing = vector(b, c);
-      return incoming.lengthSq() > 1e-10 && outgoing.lengthSq() > 1e-10
-        ? Math.min(1.5, incoming.angleTo(outgoing))
-        : 0;
-    };
+    // Fit each phalanx in its parent's coordinate system. This preserves finger spread,
+    // thumb opposition and sideways motion as well as flexion.
+    const humanoid = this.currentVrm.humanoid;
+    const parentWorld = new THREE.Quaternion();
+    const target = new THREE.Quaternion();
+    const rest = new THREE.Vector3();
     for (const [finger, start] of [
+      ['Thumb', 1],
       ['Index', 5],
       ['Middle', 9],
       ['Ring', 13],
       ['Little', 17],
     ] as const) {
-      for (const [joint, a, b, c] of [
-        ['Proximal', 0, start, start + 1],
-        ['Intermediate', start, start + 1, start + 2],
-        ['Distal', start + 1, start + 2, start + 3],
-      ] as const) {
-        const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, angle(a, b, c) * sign));
-        this.rigBoneQuat((side + finger + joint) as VRMHumanBoneName, q, 0.4);
+      const joints =
+        finger === 'Thumb'
+          ? ['Metacarpal', 'Proximal', 'Distal']
+          : ['Proximal', 'Intermediate', 'Distal'];
+      for (let j = 0; j < joints.length; j++) {
+        const bone = humanoid.getNormalizedBoneNode(
+          (side + finger + joints[j]) as VRMHumanBoneName
+        );
+        if (!bone) continue;
+        const next =
+          j < 2
+            ? humanoid.getNormalizedBoneNode((side + finger + joints[j + 1]) as VRMHumanBoneName)
+            : null;
+        // The VRM ends at the distal joint. Its incoming offset estimates the tip's rest axis.
+        rest.copy(next?.position ?? bone.position);
+        if (rest.lengthSq() < 1e-10) rest.set(-sign, 0, 0);
+        const measured = vector(start + j, start + j + 1);
+        if (measured.lengthSq() < 1e-10) continue;
+        if (bone.parent)
+          measured.applyQuaternion(bone.parent.getWorldQuaternion(parentWorld).invert());
+        target.setFromUnitVectors(rest.normalize(), measured.normalize());
+        bone.quaternion.slerp(target, this.response(0.65));
       }
-    }
-    for (const [joint, a, b, c] of [
-      ['Metacarpal', 0, 1, 2],
-      ['Proximal', 1, 2, 3],
-      ['Distal', 2, 3, 4],
-    ] as const) {
-      const flex = angle(a, b, c);
-      this.rigBoneQuat(
-        (side + 'Thumb' + joint) as VRMHumanBoneName,
-        new THREE.Quaternion().setFromEuler(new THREE.Euler(flex * 0.4, 0, flex * sign)),
-        0.4
-      );
     }
   }
 
@@ -430,6 +444,11 @@ export class VrmAvatarViewer {
   /**
    * Helper para rotación de hueso VRM por cuaternión con slerp.
    */
+  private response(amount: number): number {
+    // Reference frames are already interpolated by the player. Preserve their exact timing.
+    return this.mirrored === false ? 1 : 1 - Math.pow(1 - amount, this.frameScale ?? 1);
+  }
+
   private rigBoneQuat(
     boneName: VRMHumanBoneName,
     targetQuat: THREE.Quaternion,
@@ -438,7 +457,7 @@ export class VrmAvatarViewer {
     if (!this.currentVrm) return;
     const node = this.currentVrm.humanoid.getNormalizedBoneNode(boneName);
     if (!node) return;
-    node.quaternion.slerp(targetQuat, 1 - Math.pow(1 - lerpAmount, this.frameScale ?? 1));
+    node.quaternion.slerp(targetQuat, this.response(lerpAmount));
   }
 
   /**
@@ -500,9 +519,9 @@ export class VrmAvatarViewer {
     if (width <= 0 || height <= 0) return;
     this.camera.aspect = width / height;
     const halfFov = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
-    const distance = 1.08 * Math.max(0.85 / halfFov, 0.95 / (halfFov * this.camera.aspect));
-    this.camera.position.set(0, 1.15, distance);
-    this.camera.lookAt(0, 1.15, 0);
+    const distance = 1.065 * Math.max(0.56 / halfFov, 0.76 / (halfFov * this.camera.aspect));
+    this.camera.position.set(0, 1.34, distance);
+    this.camera.lookAt(0, 1.34, 0);
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(width, height);
   }

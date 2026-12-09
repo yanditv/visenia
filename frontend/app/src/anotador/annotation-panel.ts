@@ -5,6 +5,7 @@ import type { AnnotationService } from './annotation-service';
 interface AnnotationPanelOptions {
   ensurePractice: () => void;
   canRecord: () => boolean;
+  onClose: () => void;
 }
 
 export function createAnnotationPanel(
@@ -18,6 +19,7 @@ export function createAnnotationPanel(
   anotadorDrawer.hidden = true;
   const btnCerrarAnotador = document.getElementById('btn-cerrar-anotador') as HTMLButtonElement;
   const btnRecordSena = document.getElementById('btn-record-sena') as HTMLButtonElement;
+  const confirmReplacement = document.getElementById('reemplazar-toma') as HTMLDialogElement;
   const recordStatus = document.getElementById('record-status') as HTMLSpanElement;
   const recordCounter = document.getElementById('record-counter') as HTMLSpanElement;
   const sliderFrameInicio = document.getElementById('slider-frame-inicio') as HTMLInputElement;
@@ -48,9 +50,10 @@ export function createAnnotationPanel(
   const exportMsg = document.getElementById('export-msg') as HTMLSpanElement;
 
   function close() {
+    if (confirmReplacement.open) confirmReplacement.close();
+    if (!anotadorDrawer.hidden) options.onClose();
     tabPractica.classList.add('active');
     tabAnotador.classList.remove('active');
-    anotadorDrawer.classList.add('oculto');
     anotadorDrawer.hidden = true;
     tabAnotador.setAttribute('aria-expanded', 'false');
   }
@@ -64,7 +67,6 @@ export function createAnnotationPanel(
     options.ensurePractice();
     tabAnotador.classList.add('active');
     tabPractica.classList.remove('active');
-    anotadorDrawer.classList.remove('oculto');
     anotadorDrawer.hidden = false;
     tabAnotador.setAttribute('aria-expanded', 'true');
     btnCerrarAnotador.focus();
@@ -74,26 +76,44 @@ export function createAnnotationPanel(
     tabPractica.click();
     document.getElementById('tools-trigger')?.focus();
   });
+  anotadorDrawer.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') btnCerrarAnotador.click();
+  });
 
   // ─── Controles de Grabación de Seña ──────────────────────────────────────────
+  function startRecording() {
+    if (!options.canRecord()) {
+      recordStatus.textContent = mensajes.activarAntesDeGrabar;
+      return;
+    }
+    annotationService.startRecording();
+    btnRecordSena.textContent = mensajes.detenerGrabacion;
+    btnRecordSena.classList.add('recording');
+    recordStatus.textContent = mensajes.grabando;
+    recordStatus.dataset.state = 'recording';
+    exportMsg.textContent = '';
+  }
+
+  confirmReplacement.addEventListener('close', () => {
+    if (confirmReplacement.returnValue === 'reemplazar' && !anotadorDrawer.hidden) startRecording();
+  });
+
   btnRecordSena.addEventListener('click', () => {
     if (!annotationService.getIsRecording()) {
       if (!options.canRecord()) {
         recordStatus.textContent = mensajes.activarAntesDeGrabar;
         return;
       }
-      annotationService.startRecording();
-      btnRecordSena.textContent = mensajes.detenerGrabacion;
-      btnRecordSena.classList.add('recording');
-      recordStatus.textContent = mensajes.grabando;
-      recordStatus.style.color = '#ef4444';
-      exportMsg.textContent = '';
+      if (annotationService.getRecordedFrames().length) {
+        confirmReplacement.returnValue = '';
+        confirmReplacement.showModal();
+      } else startRecording();
     } else {
       const stats = annotationService.stopRecording();
       btnRecordSena.textContent = mensajes.nuevaToma;
       btnRecordSena.classList.remove('recording');
       recordStatus.textContent = mensajes.tomaFinalizada(stats.totalFrames);
-      recordStatus.style.color = '#22c55e';
+      recordStatus.dataset.state = 'ready';
 
       const maxIdx = Math.max(0, stats.totalFrames - 1);
       sliderFrameInicio.max = maxIdx.toString();
@@ -225,6 +245,29 @@ export function createAnnotationPanel(
 
   return {
     close,
+    reiniciar() {
+      annotationService.reiniciar();
+      for (const field of anotadorDrawer.querySelectorAll<HTMLInputElement | HTMLSelectElement>(
+        'input, select'
+      )) {
+        if (field instanceof HTMLSelectElement) {
+          field.selectedIndex = 0;
+        } else if (field.type === 'checkbox') {
+          field.checked = field.defaultChecked;
+        } else {
+          field.value = field.defaultValue;
+        }
+      }
+      checkProsoponema.dispatchEvent(new Event('change'));
+      for (const slider of [sliderFrameInicio, sliderFrameFin]) slider.max = '100';
+      lblFrameInicio.textContent = lblFrameFin.textContent = '0';
+      btnRecordSena.classList.remove('recording');
+      btnRecordSena.textContent = 'Grabar seña';
+      recordStatus.textContent = mensajes.espera;
+      delete recordStatus.dataset.state;
+      recordCounter.textContent = mensajes.cuadros(0, '0.0');
+      exportMsg.textContent = '';
+    },
     isRecording: () => annotationService.getIsRecording(),
     setUnit: (unit: number) => {
       selectUnidad.value = String(unit);

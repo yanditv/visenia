@@ -27,6 +27,15 @@ type Guia = Pick<
   parametros_fonologicos?: ReferenciaSenaData['parametros_fonologicos'];
 };
 
+function interpolatePoints(a: LandmarkPoint[], b: LandmarkPoint[], t: number): LandmarkPoint[] {
+  return a.map((p, i) => ({
+    x: p.x + (b[i].x - p.x) * t,
+    y: p.y + (b[i].y - p.y) * t,
+    z: (p.z ?? 0) + ((b[i].z ?? 0) - (p.z ?? 0)) * t,
+    visibility: Math.min(p.visibility ?? 1, b[i].visibility ?? 1),
+  }));
+}
+
 async function leerCatalogo(response: Response): Promise<ReferenciaSenaData[]> {
   if (!response.ok) throw new Error(`Error HTTP ${response.status} al cargar catálogo de señas.`);
   const rows: unknown = await response.json();
@@ -44,6 +53,7 @@ export class CatalogoPlayerService {
   private currentFrameIndex: number = 0;
   private lastTickTime: number = 0;
   private playbackTimeMs = 0;
+  private readonly previews = new WeakMap<Guia, HolisticFrameLandmarks[]>();
   private isLoaded: boolean = false;
 
   private async publishedCatalog(): Promise<ReferenciaSenaData[]> {
@@ -53,7 +63,11 @@ export class CatalogoPlayerService {
         ? undefined
         : await caches.open('lsec-referencias-publicadas-v1').catch(() => undefined);
     try {
-      const response = await fetch(url, { signal: AbortSignal.timeout(4000), cache: 'no-store' });
+      const response = await fetch(url, {
+        signal: AbortSignal.timeout(4000),
+        cache: 'no-store',
+        credentials: 'omit',
+      });
       const backup = cache ? response.clone() : undefined;
       const rows = await leerCatalogo(response);
       if (cache && backup) await cache.put(url, backup).catch(() => undefined);
@@ -124,14 +138,18 @@ export class CatalogoPlayerService {
   }
 
   public selectUnit(unit: number): Nivel[] {
+    this.limpiarSeleccion();
+    const references = this.getCatalog(unit);
+    if (references.length) this.selectSena(references[0].id);
+    return references;
+  }
+
+  public limpiarSeleccion(): void {
     this.pause();
     this.selectedSena = null;
     this.nivel = null;
     this.currentFrameIndex = 0;
     this.playbackTimeMs = 0;
-    const references = this.getCatalog(unit);
-    if (references.length) this.selectSena(references[0].id);
-    return references;
   }
 
   public getIsLoaded(): boolean {
@@ -289,7 +307,8 @@ export class CatalogoPlayerService {
     )
       this.currentFrameIndex++;
     const currentFrame = frames[this.currentFrameIndex];
-    const landmarks = this.mapFrameToLandmarks(currentFrame);
+    const preview = this.previewFrames(this.selectedSena);
+    const landmarks = { ...preview[this.currentFrameIndex] };
     const next = frames[Math.min(end, this.currentFrameIndex + 1)];
     const span = next.timestamp_ms - currentFrame.timestamp_ms;
     if (span > 0) {
@@ -297,19 +316,15 @@ export class CatalogoPlayerService {
         1,
         Math.max(0, (this.playbackTimeMs - currentFrame.timestamp_ms) / span)
       );
-      const following = this.mapFrameToLandmarks(next);
+      const following = preview[Math.min(end, this.currentFrameIndex + 1)];
       for (const key of ['pose', 'poseWorld', 'rightHand', 'leftHand'] as const) {
         const points = landmarks[key],
           nextPoints = following[key];
         if (points && nextPoints && points.length === nextPoints.length)
-          landmarks[key] = points.map((p, i) => ({
-            x: p.x + (nextPoints[i].x - p.x) * alpha,
-            y: p.y + (nextPoints[i].y - p.y) * alpha,
-            z: (p.z ?? 0) + ((nextPoints[i].z ?? 0) - (p.z ?? 0)) * alpha,
-            visibility: Math.min(p.visibility ?? 1, nextPoints[i].visibility ?? 1),
-          }));
+          landmarks[key] = interpolatePoints(points, nextPoints, alpha);
       }
       if (landmarks.blendshapes && following.blendshapes) {
+        landmarks.blendshapes = { ...landmarks.blendshapes };
         for (const key of new Set([
           ...Object.keys(landmarks.blendshapes),
           ...Object.keys(following.blendshapes),
@@ -319,6 +334,7 @@ export class CatalogoPlayerService {
         }
       }
       if (landmarks.vrmPoseOverride && following.vrmPoseOverride) {
+        landmarks.vrmPoseOverride = { ...landmarks.vrmPoseOverride };
         for (const [name, q] of Object.entries(landmarks.vrmPoseOverride)) {
           const after = following.vrmPoseOverride[name];
           if (after)
@@ -336,6 +352,37 @@ export class CatalogoPlayerService {
       totalFrames,
       hasLooped,
     };
+  }
+
+  private previewFrames(guide: Guia) {
+    const cached = this.previews.get(guide);
+    if (cached) return cached;
+    const preview = guide.frames.map((f) => this.mapFrameToLandmarks(f));
+    const [start, end] = this.getSegmentBounds(guide);
+    // Interpolate brief internal tracking gaps for playback only. Never extend beyond evidence.
+    for (const side of ['leftHand', 'rightHand'] as const) {
+      let last = -1;
+      for (let i = start; i <= end; i++) {
+        const hand = preview[i][side];
+        if (hand?.length !== 21) continue;
+        if (last >= 0 && i > last + 1) {
+          const t0 = guide.frames[last].timestamp_ms;
+          const span = guide.frames[i].timestamp_ms - t0;
+          if (span <= 250) {
+            for (let j = last + 1; j < i; j++) {
+              preview[j][side] = interpolatePoints(
+                preview[last][side]!,
+                hand,
+                (guide.frames[j].timestamp_ms - t0) / span
+              );
+            }
+          }
+        }
+        last = i;
+      }
+    }
+    this.previews.set(guide, preview);
+    return preview;
   }
 
   /**

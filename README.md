@@ -1,6 +1,8 @@
 # Viseña
 
-Aplicación de práctica de Lengua de Señas Ecuatoriana con cámara, espejo digital, avatar 3D, calificación de similitud e historial persistente. Incluye 40 plantillas experimentales en Saludos, Familia, Colores y Números.
+Experiencia pública de Lengua de Señas Ecuatoriana con avatar 3D, reto de vocabulario y práctica con cámara. El avance pertenece a la visita en curso. Incluye 40 plantillas experimentales en Saludos, Familia, Colores y Números.
+
+La auditoría del reconocimiento incluye resultados por seña, pruebas de cámara e instrucciones para reproducir la evaluación con videos independientes. [Informe de reconocimiento LSEC](docs/RECONOCIMIENTO-LSEC.md)
 
 ## Arranque con Docker en Windows
 
@@ -11,16 +13,12 @@ cd C:\Visenia\visenia\frontend
 bun install --frozen-lockfile
 bun run build
 cd ..
-if (!(Test-Path deploy/.env)) {
-    Copy-Item deploy/.env.example deploy/.env
-    notepad deploy/.env
-}
-docker compose --env-file deploy/.env -f deploy/docker-compose.yml up -d --build
+docker compose -f deploy/docker-compose.yml up -d --build
 ~~~
 
-En la primera instalación, asigna una contraseña a POSTGRES_PASSWORD en .env. Conserva la contraseña de un volumen existente.
+En el mismo equipo que ejecuta Docker, abre [Viseña](http://127.0.0.1/). Chrome y Edge permiten usar la cámara en esa dirección local.
 
-Abre [Viseña](https://localhost). Caddy genera un certificado local. Para confiar en la autoridad de este laboratorio, ejecuta una sola vez:
+Para usar [HTTPS en localhost](https://localhost/), importa la autoridad de Caddy a tu cuenta de Windows si el navegador la solicita. El nombre `visenia.local` requiere una entrada DNS o de `hosts` en el equipo que vaya a abrirlo.
 
 ~~~powershell
 $certificadoVisenia = Join-Path $env:TEMP 'visenia-caddy-root.crt'
@@ -32,18 +30,17 @@ Recarga Viseña con conexión después de compilar una actualización del fronte
 
 ## Primera práctica
 
-1. Abre una temática y elige una seña.
-2. Permite el acceso a la cámara y reproduce la guía.
-3. Pulsa **Probar seña**, realiza un gesto y pulsa **Terminar toma**. La captura termina a los seis segundos.
-4. Revisa la nota sobre 100, el consejo y la zona resaltada.
-5. Abre **Mi historial y progreso** para consultar resultados y exportarlos. Cada intento con nota suma 10 XP.
+1. Pulsa **Comenzar**, abre una temática y elige una seña.
+2. Observa la seña en el avatar guía. Puedes pausarla o repetirla.
+3. Pulsa **Practicar con cámara** y permite el acceso. Tras la cuenta de tres segundos, haz la seña en el avatar espejo. Pulsa **Terminar toma** o espera seis segundos.
+4. Revisa la nota sobre 100, el consejo y el desglose por parámetro.
+5. Explora otra seña, juega el **Reto del avatar** o abre **Avance** para consultar tus puntos e insignia. **Finalizar visita** prepara el dispositivo para la siguiente persona.
 
-El coach ofrece un consejo local y permite ampliarlo con Groq cuando el servidor tiene configurada `GROQ_API_KEY`. [Proyecto y operación](docs/PROYECTO.md)
-
-**Reconocimiento libre** busca la coincidencia más cercana en las 40 plantillas. La calificación de similitud describe la comparación geométrica. La aprobación educativa y sus estrellas requieren umbrales revisados por seña.
+**Reconocimiento libre** compara la toma con las plantillas disponibles. Si el gesto queda lejos del catálogo o se parece demasiado a varias señas, la aplicación invita a repetirlo. La nota de similitud describe la comparación geométrica. La aprobación educativa requiere umbrales revisados por seña.
 
 ## Documentación mantenida
 
-- [Proyecto y operación](docs/PROYECTO.md), con arquitectura, configuración, persistencia, pruebas y respaldo.
+- [Instalación en un quiosco](docs/QUIOSCO.md), con configuración de inactividad, despliegue y separación del entorno interno.
+- [Proyecto y operación](docs/PROYECTO.md), con arquitectura, evaluación, pruebas y respaldo histórico.
 - [Contrato de API LSEC](docs/visena-lsec-contract.md).
 - [Fuentes y vocabulario](docs/fuentes-lsec.md).

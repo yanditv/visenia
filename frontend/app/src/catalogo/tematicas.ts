@@ -4,7 +4,8 @@ import type { Nivel } from './catalogo-service';
 export function renderThemes(
   document: Document,
   getCatalog: (unit: number) => readonly Nivel[],
-  mejoresNotas: ReadonlyMap<string, number>,
+  mejoresNotas: ReadonlyMap<string, number | undefined>,
+  estado: 'loading' | 'ready' | 'error',
   openUnit: (unit: number, referenceId?: string) => void
 ): void {
   const themesGrid = document.getElementById('tematicas-grid')!;
@@ -24,8 +25,14 @@ export function renderThemes(
     if (!siguiente && pendiente)
       siguiente = { unidad: index + 1, glosa: pendiente.glosa, id: pendiente.id };
     card.dataset.available = String(refs.length > 0);
+    const chip = document.createElement('span');
+    chip.className = 'theme-icon';
+    chip.setAttribute('aria-hidden', 'true');
+    const symbol = document.createElement('span');
+    symbol.dataset.lucide = icon;
+    chip.appendChild(symbol);
+    card.appendChild(chip);
     for (const [className, text] of [
-      ['theme-icon', icon],
       ['theme-name', name],
       ['theme-description', description],
       [
@@ -36,7 +43,6 @@ export function renderThemes(
       const span = document.createElement('span');
       span.className = className;
       span.textContent = text;
-      if (className === 'theme-icon') span.setAttribute('aria-hidden', 'true');
       card.appendChild(span);
     }
     if (refs.length) {
@@ -50,20 +56,27 @@ export function renderThemes(
     themesGrid.appendChild(card);
     if (card.dataset.unit === focused) card.focus({ preventScroll: true });
   });
-  document.getElementById('tematicas-disponibles')!.textContent = disponibles
-    ? `${disponibles} disponibles`
-    : '';
+  const estadoCatalogo = document.getElementById('tematicas-disponibles')!;
+  estadoCatalogo.dataset.state = estado;
+  estadoCatalogo.textContent =
+    estado === 'loading'
+      ? 'Cargando catálogo…'
+      : estado === 'error'
+        ? 'No se pudo cargar el catálogo.'
+        : disponibles === 1
+          ? '1 temática disponible'
+          : `${disponibles} temáticas disponibles`;
+  document.getElementById('retry-home-catalog')!.hidden = estado !== 'error';
   const continuar = document.getElementById('continuar-practica')!;
-  continuar.textContent = siguiente
+  document.getElementById('continuar-texto')!.textContent = siguiente
     ? mejoresNotas.size
       ? `Continuar con ${siguiente.glosa}`
       : 'Empezar a practicar'
     : 'Ver temáticas';
   const destino = siguiente;
-  continuar.onclick = destino
-    ? (event) => {
-        event.preventDefault();
-        openUnit(destino.unidad, destino.id);
-      }
-    : null;
+  continuar.onclick = (event) => {
+    event?.preventDefault();
+    if (destino) openUnit(destino.unidad, destino.id);
+    else document.getElementById('tematicas-grid')!.focus();
+  };
 }

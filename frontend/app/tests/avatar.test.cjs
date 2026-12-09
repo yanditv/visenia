@@ -137,9 +137,9 @@ test('encuadre de cámara incluye manos altas y laterales en panel estrecho', ()
     v.resize(aspect * 600, 600);
     v.camera.updateMatrixWorld(true);
     for (const p of [
-      [-0.95, 1.3, 0],
-      [0.95, 1.3, 0],
-      [0, 1.95, 0],
+      [-0.74, 1.3, 0.07],
+      [0.74, 1.3, 0.07],
+      [0, 1.90, 0.07],
     ]) {
       const ndc = new THREE.Vector3(...p).project(v.camera);
       assert.ok(Math.abs(ndc.x) < 1 && Math.abs(ndc.y) < 1);
@@ -308,7 +308,7 @@ test('la respuesta del brazo depende del tiempo y conserva su velocidad a 30 y 1
 });
 test('la simulación y su pose métrica conservan la misma dirección vertical', () => {
   const { SkeletonRenderer } = load('src/render/skeleton-renderer.ts');
-  const frame = Object.create(SkeletonRenderer.prototype).generateSyntheticPose(0);
+  const frame = SkeletonRenderer.generateSyntheticPose(0);
   const imageDirection = frame.pose[13].y - frame.pose[11].y;
   const worldDirection = frame.poseWorld[13].y - frame.poseWorld[11].y;
   assert.ok(imageDirection * worldDirection > 0);

@@ -3,9 +3,7 @@
 	local_certs
 }
 
-localhost, visenia.local {
-	tls internal
-
+(visenia) {
 	# Proxy para API backend FastAPI
 	handle /api/* {
 		reverse_proxy api:8000
@@ -23,7 +21,7 @@ localhost, visenia.local {
 	# Frontend compilado; los recursos inexistentes no deben responder con HTML.
 	handle {
 		root * /srv
-		@release path / /index.html /sw.js /manifest.json
+		@release path / /index.html /sw.js /manifest.json /quiosco.json
 		header @release Cache-Control "no-cache"
 		@wasm path *.wasm
 		header @wasm Content-Type application/wasm
@@ -41,4 +39,13 @@ localhost, visenia.local {
 		rewrite @navigation {file_match.relative}
 		file_server
 	}
+}
+
+http://127.0.0.1 {
+	import visenia
+}
+
+localhost, visenia.local {
+	tls internal
+	import visenia
 }

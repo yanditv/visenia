@@ -144,6 +144,7 @@ class Calibration(ContractModel):
 
 
 class Template(ContractModel):
+    movimiento_dinamico: bool | None = None
     schema_version: Literal["1.1.0"]
     version_catalogo: str
     id_referencia: ReferenceId
@@ -184,7 +185,10 @@ class SimilarityGrade(ContractModel):
 
 
 class Recognition(ContractModel):
-    estado: Literal["experimental", "datos_insuficientes", "sin_referencias"]
+    motivo: Literal["movimiento_incompleto"] | None = None
+    estado: Literal[
+        "experimental", "datos_insuficientes", "sin_referencias", "sin_coincidencia", "ambigua"
+    ]
     version_motor: str | None = None
     version_catalogo: str | None
     candidatas: list[Candidate]
@@ -240,6 +244,9 @@ class AppliedCalibration(ContractModel):
 
 
 class Evaluation(ContractModel):
+    coordinacion_desviacion: Number | None = None
+    indicacion_verificada: str | None = None
+    motivo: Literal["movimiento_incompleto"] | None = None
     estado: Literal["evaluado", "sin_calibracion", "datos_insuficientes"]
     version_catalogo: str
     version_motor: str | None = None

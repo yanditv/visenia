@@ -120,7 +120,7 @@ function manual(f: FrameCaptura, c: Captura, lado: Lado, indice: number) {
 function pista(
   frames: FrameCaptura[],
   extraer: (f: FrameCaptura) => number[] | undefined,
-  relativa: boolean,
+  faseOrigen?: number,
 ) {
   const validas: Muestra[] = [];
   for (const frame of frames) {
@@ -141,19 +141,44 @@ function pista(
     frames[frames.length - 1].timestamp_ms - b.t > 350
   )
     return;
+  const origen =
+    faseOrigen === undefined
+      ? undefined
+      : frames[0].timestamp_ms +
+        faseOrigen * (frames.at(-1)!.timestamp_ms - frames[0].timestamp_ms);
+  if (origen !== undefined && origen > b.t + 1e-8) return;
+  function interpolar(t: number, j: number) {
+    const prev = validas[j - 1],
+      next = validas[j];
+    const factor = (t - prev.t) / (next.t - prev.t);
+    return prev.valores.map((x, k) => x + factor * (next.valores[k] - x));
+  }
+  const base =
+    origen === undefined
+      ? undefined
+      : interpolar(
+          origen,
+          Math.max(
+            1,
+            validas.findIndex((s) => s.t >= Math.min(origen, b.t)),
+          ),
+        );
   let j = 1;
   const count = Math.min(36, validas.length);
   return Array.from({ length: count }, (_, i) => {
     const t = a.t + ((b.t - a.t) * i) / (count - 1);
     while (j < validas.length - 1 && validas[j].t < t) j++;
-    const prev = validas[j - 1],
-      next = validas[j];
-    const factor = (t - prev.t) / (next.t - prev.t);
-    return prev.valores.map(
-      (x, k) =>
-        x + factor * (next.valores[k] - x) - (relativa ? a.valores[k] : 0),
-    );
+    const valores = interpolar(t, j);
+    return base ? resta(valores, base) : valores;
   });
+}
+
+function percentil(ordenados: number[], fraccion: number) {
+  const k = fraccion * (ordenados.length - 1);
+  return (
+    ordenados[Math.floor(k)] +
+    (k % 1) * (ordenados[Math.ceil(k)] - ordenados[Math.floor(k)])
+  );
 }
 
 function dtw(a?: number[][], b?: number[][]) {
@@ -199,13 +224,14 @@ export function evaluarLocal(
     plantilla.mano_dominante === "ambas"
       ? ["izquierda", "derecha"]
       : [plantilla.mano_dominante];
+  let movimientoIncompleto = false;
   for (const [i, nombre] of parametros.entries()) {
     if (i === 4) {
       const keys = plantilla.blendshapes_clave;
       const facial = (f: FrameCaptura) =>
         keys.map((key) => f.blendshapes_rostro?.[key] ?? NaN);
       const d = plantilla.rostro_requerido
-        ? dtw(pista(ref, facial, false), pista(user, facial, false))
+        ? dtw(pista(ref, facial), pista(user, facial))
         : null;
       const opcional = plantilla.rostro_requerido === false;
       mediciones[nombre] = {
@@ -231,10 +257,41 @@ export function evaluarLocal(
         const signos = i === 1 ? [1, -1, -1, -1, 1, 1] : [-1, 1];
         return v.map((x, j) => x * signos[j]);
       };
-      return dtw(
-        pista(ref, muestra, i === 3),
-        pista(user, (f) => manual(f, intento, observados[k], i), i === 3),
-      );
+      const usuario = (f: FrameCaptura) => manual(f, intento, observados[k], i);
+      if (i < 3 && plantilla.movimiento_dinamico === true) {
+        const amplitud = (frames: FrameCaptura[], extraer: typeof muestra) => {
+          const filas = frames.map(extraer).filter((v): v is number[] => !!v);
+          return (
+            filas[0]?.map((_, j) => {
+              const eje = filas.map((v) => v[j]).sort((a, b) => a - b);
+              return percentil(eje, 0.9) - percentil(eje, 0.1);
+            }) ?? []
+          );
+        };
+        const esperado = amplitud(ref, muestra),
+          observado = amplitud(user, usuario);
+        movimientoIncompleto ||= esperado.some(
+          (v, j) => v >= [0.24, 0.65, 0.35][i] && observado[j] < 0.35 * v,
+        );
+      }
+      let origen: number | undefined;
+      if (i === 3) {
+        const primeraFase = (
+          frames: FrameCaptura[],
+          extraer: typeof muestra,
+        ) => {
+          const primero = frames.find(extraer);
+          return primero
+            ? (primero.timestamp_ms - frames[0].timestamp_ms) /
+                (frames.at(-1)!.timestamp_ms - frames[0].timestamp_ms)
+            : 0;
+        };
+        origen = Math.max(
+          primeraFase(ref, muestra),
+          primeraFase(user, usuario),
+        );
+      }
+      return dtw(pista(ref, muestra, origen), pista(user, usuario, origen));
     });
     const d = distancias.some((x) => x === null)
       ? null
@@ -248,13 +305,16 @@ export function evaluarLocal(
       zonas_resaltar: zonas,
     };
   }
-  const incompleto = parametros.some(
+  const faltanPistas = parametros.some(
     (key, i) =>
       mediciones[key].estado === "datos_insuficientes" &&
       (i < 4 || plantilla.rostro_requerido === true),
   );
+  const incompleto = faltanPistas || movimientoIncompleto;
   const resultado: Evaluacion = {
-    version_motor: "lsec-dtw-1",
+    motivo:
+      !faltanPistas && movimientoIncompleto ? "movimiento_incompleto" : null,
+    version_motor: "lsec-guia-4",
     estado: incompleto ? "datos_insuficientes" : "sin_calibracion",
     version_catalogo: plantilla.version_catalogo,
     id_referencia: plantilla.id_referencia,
@@ -262,6 +322,73 @@ export function evaluarLocal(
     ejecucion: null,
     latencia_ms: performance.now() - start,
   };
+  if (lados.length === 2) {
+    const distanciaManos = (captura: Captura) => (f: FrameCaptura) => {
+      const der = manual(f, captura, "derecha", 2);
+      const izq = manual(f, captura, "izquierda", 2);
+      return der && izq ? resta(der, izq) : undefined;
+    };
+    resultado.coordinacion_desviacion = dtw(
+      pista(ref, distanciaManos(plantilla.captura)),
+      pista(user, distanciaManos(intento)),
+    );
+  }
+  if (plantilla.estado === "publicada") {
+    for (const lado of lados) {
+      const observado =
+        lados.length === 1 && plantilla.permite_alternancia_manual
+          ? (intento.mano_practica ?? lado)
+          : lado;
+      const referencia = pista(ref, (f) =>
+        manual(f, plantilla.captura, lado, 2),
+      );
+      const usuario = pista(user, (f) => manual(f, intento, observado, 2));
+      if (!referencia || !usuario) continue;
+      const eje = referencia.map((p) => p[1]).sort((a, b) => a - b);
+      const recientes = usuario.slice(-5);
+      if (recientes.every((p) => p[1] > percentil(eje, 0.9) + 0.2))
+        resultado.indicacion_verificada =
+          "Eleva ligeramente la mano " + observado + ".";
+      else if (recientes.every((p) => p[1] < percentil(eje, 0.1) - 0.2))
+        resultado.indicacion_verificada =
+          "Baja ligeramente la mano " + observado + ".";
+      else {
+        const separacion = (f: FrameCaptura, c: Captura, l: Lado) => {
+          const m = f[`mano_${l}`];
+          if (m?.length !== 21 || m.some((p) => (p.visibility ?? 1) < 0.5))
+            return;
+          const d = (a: number, b: number) =>
+            Math.hypot(
+              (m[a].x - m[b].x) * c.ancho,
+              (m[a].y - m[b].y) * c.alto,
+              (m[a].z - m[b].z) * c.ancho,
+            );
+          const palma = d(0, 9);
+          if (palma >= 2) return [d(8, 12) / palma];
+        };
+        const guia = pista(ref, (f) => separacion(f, plantilla.captura, lado));
+        const toma = pista(user, (f) => separacion(f, intento, observado));
+        if (
+          guia &&
+          toma &&
+          toma.slice(-5).every(
+            (p) =>
+              p[0] <
+              percentil(
+                guia.map((v) => v[0]).sort((a, b) => a - b),
+                0.1,
+              ) -
+                0.25,
+          )
+        )
+          resultado.indicacion_verificada =
+            "Separa un poco el índice y el dedo medio de la mano " +
+            observado +
+            ".";
+      }
+      if (resultado.indicacion_verificada) break;
+    }
+  }
   const cal = plantilla.calibracion;
   if (!incompleto) {
     // Escalas geométricas del contrato LSEC, en el orden de los cinco parámetros.
@@ -360,7 +487,7 @@ export function evaluarLocal(
     id_referencia: plantilla.id_referencia,
     timestamp_utc: new Date().toISOString(),
     modo: intento.modo ?? "practica_libre",
-    frames_ejecucion: intento.frames,
+    frames_ejecucion: intento.modo === "kiosco" ? [] : intento.frames,
     diagnostico_tecnico: {
       fps_promedio: redondear(((user.length - 1) * 1000) / (fin - inicio), 2),
       calidad_encuadre: redondear(visibles.length / user.length, 4),

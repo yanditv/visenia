@@ -13,7 +13,7 @@ La API utiliza el prefijo /api/v1/lsec, JSON y contratos de captura 1.1.0. FastA
 | POST | /reconocimientos?segmentar=true | Calcular hasta tres coincidencias y similitud. |
 | POST | /evaluaciones?segmentar=true | Calcular distancias, similitud y evaluación calibrada del objetivo. |
 
-Las rutas de cálculo procesan en memoria. La aplicación utiliza /practicas para guardar el resultado como parte de la operación.
+El quiosco usa las rutas de cálculo. Se procesan en memoria y las respuestas POST llevan Cache-Control: no-store. Una evaluación con modo kiosco omite los cuadros de la captura en la respuesta.
 
 ## Captura
 
@@ -23,9 +23,9 @@ Los índices empiezan en cero y los tiempos crecen estrictamente. Se admiten de 
 
 El campo mano_practica puede indicar izquierda o derecha. La alternancia se aplica únicamente a referencias configuradas para permitirla.
 
-## Persistencia
+## Persistencia en instalaciones históricas
 
-Estas rutas requieren X-Participant-Key con 64 caracteres hexadecimales minúsculos. El navegador genera la clave mediante un generador criptográfico y la guarda localmente.
+Estas rutas pertenecen a la aplicación interna app.legacy:app. Requieren una clave histórica X-Participant-Key de 64 caracteres hexadecimales minúsculos. El quiosco público usa app.main:app y mantiene su avance temporal en el navegador.
 
 | Método | Ruta | Uso |
 | --- | --- | --- |
@@ -63,13 +63,19 @@ GET /feedback/estado indica si hay una clave configurada en `groq_disponible`. L
 
 El objeto similitud incluye ID de referencia, glosa, puntaje de 0 a 100, notas por parámetro, consejo y zonas a resaltar. La fórmula y sus escalas están descritas en [Proyecto](PROYECTO.md).
 
-Las evaluaciones y los reconocimientos nuevos incluyen `version_motor` junto a `version_catalogo`. La versión inicial del algoritmo identificada en los resultados es `lsec-dtw-1`. Al modificar la extracción de características, las escalas, el orden de las candidatas o la regla de calificación, actualiza el identificador en ambos motores y ejecuta la prueba de paridad.
+Las evaluaciones y los reconocimientos nuevos incluyen `version_motor` junto a `version_catalogo`. Desde `lsec-dtw-2`, el recorrido se mide desde una fase común del gesto cuando una muñeca aparece tarde. Al modificar las características, las escalas, el orden de las candidatas o la regla de calificación, actualiza el identificador en ambos motores y ejecuta la prueba de paridad.
 
 Una evaluación calibrada incluye `calibracion_aplicada`. El campo `puntaje_minimo` conserva el mínimo de la referencia y `por_parametro` contiene los umbrales `verde` y `rojo` y el `puntaje` que aportó cada aspecto al promedio. Las desviaciones medidas están en `parametros`. El campo `aspecto_a_practicar` prioriza una zona roja y, dentro de la misma categoría, el menor puntaje. Si todos los aspectos están en verde, su valor es nulo. El historial y la exportación JSON conservan estos valores aunque cambie el catálogo. Para intentos anteriores, los clientes deben admitir que la versión del motor y el desglose calibrado estén ausentes o sean nulos.
 
 Una evaluación tiene estado evaluado, sin_calibracion o datos_insuficientes. El estado sin_calibracion puede incluir una nota geométrica. El campo ejecucion.resultado aparece al existir calibración educativa. Una captura insuficiente devuelve similitud y ejecución nulas.
 
-El reconocimiento tiene estado experimental, datos_insuficientes o sin_referencias. Las candidatas se ordenan por la distancia normalizada media de sus parámetros aplicables. Para referencias con expresión facial obligatoria, el cálculo incluye sus coeficientes faciales. Solo participan referencias con cobertura suficiente en todos sus parámetros requeridos. El modo libre necesita medir también movimientos ajenos al catálogo para evaluar el rechazo de señas desconocidas.
+El reconocimiento devuelve `experimental` cuando hay una sugerencia. El motor distribuido se identifica como `lsec-dtw-4/vecino/<huella>`. Compara todas las referencias admisibles, agrupa las distancias por clase y exige ventaja sobre una clase distinta. Usa posición del índice respecto de la nariz cuando la pista está disponible. Mantiene la distancia máxima 1, el margen relativo del 10 % y el límite por componente de 2,5 veces la escala documental. Las distancias y la similitud son geométricas. La API permite restaurar `lsec-dtw-3` mediante `VISENA_LSEC_MOTOR=v3`.
+
+En `lsec-guia-4`, `coordinacion_desviacion` expresa la desviación entre los vectores de ambas muñecas en anchuras de hombros. `indicacion_verificada` puede contener una instrucción direccional basada en una medición contra una guía publicada. Ambos campos admiten ausencia o valor nulo. En una plantilla, `movimiento_dinamico` es verdadero o falso si hay descripción revisada, y nulo si se desconoce. En el nuevo motor, `motivo=movimiento_incompleto` exige esa descripción dinámica y evidencia de amplitud insuficiente.
+
+El quiosco envía ventanas móviles al servicio de reconocimiento libre o evaluación guiada según la actividad y compara la toma completa al cierre. Aplica dos coincidencias consecutivas a los nombres provisionales, descarta consultas obsoletas y muestra puntaje educativo solo si existe `ejecucion`. La respuesta de disponibilidad pública incluye la estrategia efectiva y la huella del banco activo. [Informe de validación](RECONOCIMIENTO-LSEC.md)
+
+El estado `datos_insuficientes` indica que faltó seguimiento para identificar la seña. También se aplica cuando se pierde una segunda mano y la información visible deja una referencia bimanual igual de plausible o más plausible que la mejor candidata completa, dentro del límite de distancia. Un catálogo vacío produce `sin_referencias`. Todos los estados sin sugerencia devuelven `candidatas: []` y `similitud: null`.
 
 ## Referencias publicadas
 
@@ -88,4 +94,4 @@ El objeto referencia cumple contracts/schemas/referencia.schema.json. La revisi�
 | 422 | Captura, parámetros o clave de identidad inválidos. |
 | 503 | Catálogo o almacenamiento configurado indisponible. |
 
-GET /api/health, /api/ready y /api/version permiten comprobar servicio, persistencia y versión. Los detalles internos y credenciales quedan fuera de los errores de API.
+GET /api/health, /api/ready y /api/version permiten comprobar servicio, catálogo y versión en el quiosco. La API histórica comprueba el almacenamiento en /api/ready. Los detalles internos y credenciales quedan fuera de los errores de API.

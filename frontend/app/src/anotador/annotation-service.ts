@@ -252,6 +252,13 @@ export class AnnotationService {
     this.startTime = performance.now();
   }
 
+  public reiniciar(): void {
+    this.frames = [];
+    this.isRecording = false;
+    this.frameCount = 0;
+    this.startTime = 0;
+  }
+
   public recordFrame(landmarks: HolisticFrameLandmarks): void {
     if (!this.isRecording) return;
 

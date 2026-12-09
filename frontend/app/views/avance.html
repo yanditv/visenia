@@ -1,0 +1,46 @@
+<main id="progress-view" class="page-shell progress-view" aria-labelledby="progress-title" hidden>
+  <div class="view-toolbar">
+    <button type="button" id="progress-back" class="btn btn-secondary">
+      <span data-lucide="arrow-left"></span> Elegir actividad
+    </button>
+  </div>
+  <header class="progress-heading">
+    <p class="eyebrow">Tu visita</p>
+    <h1 id="progress-title" tabindex="-1">Tu avance</h1>
+    <p>Tu avance se borra al finalizar esta visita.</p>
+  </header>
+  <section aria-labelledby="progress-mission" class="mission-panel surface-card">
+    <span class="activity-icon"><span data-lucide="target"></span></span>
+    <div>
+      <h2 id="progress-mission">Misión · Practica 3 señas</h2>
+      <p id="visit-mission-note"></p>
+      <progress
+        id="visit-mission-progress"
+        value="0"
+        max="3"
+        aria-label="Señas practicadas para la misión"
+      ></progress>
+    </div>
+  </section>
+  <div class="journey-grid">
+    <article class="journey-card">
+      <span class="metric-label">Puntos</span><strong id="visit-points-total">0</strong>
+      <p class="metric-note" id="visit-level">Nivel 1 de exploración</p>
+    </article>
+    <article class="journey-card">
+      <span class="metric-label">Señas practicadas</span><strong id="visit-practiced">0</strong>
+      <p class="metric-note">10 puntos por cada seña nueva con resultado.</p>
+    </article>
+    <article class="journey-card">
+      <span class="metric-label">Señas identificadas</span><strong id="visit-identified">0</strong>
+      <p class="metric-note">5 puntos por cada seña nueva que reconoces en el reto.</p>
+    </article>
+  </div>
+  <section class="mission-panel surface-card">
+    <span class="activity-icon"><span data-lucide="trophy"></span></span>
+    <div>
+      <h2>Insignia de la visita</h2>
+      <p id="visit-badge"></p>
+    </div>
+  </section>
+</main>

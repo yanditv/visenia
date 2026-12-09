@@ -1,9 +1,8 @@
-import os
+from fastapi import APIRouter, Depends, HTTPException
 
-from fastapi import APIRouter
-from fastapi.responses import JSONResponse
-
-from app.db import StorageUnavailable, connection, execute, initialize
+from app.api.dependencies import available_catalog
+from app.domain.lsec.lsec_catalog import CatalogError
+from app.domain.lsec.multireferencia import active_model
 
 router = APIRouter(tags=["Sistema"])
 
@@ -15,21 +14,23 @@ def health():
     return {"status": "healthy", "service": "visenia-backend", "lengua": "LSEC"}
 
 
-@router.get("/api/ready")
-def ready():
+def catalog_ready():
+    catalog = available_catalog()
     try:
-        initialize()
-        with connection() as conn:
-            execute(conn, "SELECT 1 FROM practices LIMIT 1")
-        return {
-            "status": "ready",
-            "database_connected": True,
-            "database": "postgresql" if os.getenv("DATABASE_URL") else "sqlite",
-        }
-    except StorageUnavailable:
-        return JSONResponse(
-            status_code=503, content={"status": "unavailable", "database_connected": False}
-        )
+        strategy, version, _, _ = active_model(catalog)
+    except CatalogError:
+        raise HTTPException(503, detail={"codigo": "motor_no_disponible"}) from None
+    return {
+        "status": "ready",
+        "version_catalogo": catalog.version,
+        "estrategia": strategy,
+        "banco": version,
+    }
+
+
+@router.get("/api/ready")
+def ready(state=Depends(catalog_ready)):
+    return state
 
 
 @router.get("/api/version")

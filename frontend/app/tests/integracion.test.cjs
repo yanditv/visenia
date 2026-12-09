@@ -24,7 +24,8 @@ test('scrubbing del catálogo no sobrescribe el modo espejo', async () => {
   const app = boot();
   await flush();
   await app.card(1).click();
-  app.element('btn-mode-espejo').click();
+  await app.element('probar-sena').click();
+  app.frame(performance.now() + 3100);
   const before = app.poses.length;
   app.element('slider-player-progress').listeners.input();
   assert.equal(app.poses.length, before);

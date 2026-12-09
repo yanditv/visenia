@@ -91,6 +91,34 @@ def hand_tracks(result, pose, previous, aspect):
     return {}
 
 
+def landmark_frame(bgr, ts, index, models, previous):
+    height, width = bgr.shape[:2]
+    pose_detector, hand_detector, face_detector = models
+    image = mp.Image(image_format=mp.ImageFormat.SRGB, data=cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB))
+    pose = pose_detector.detect_for_video(image, ts)
+    hands = hand_detector.detect_for_video(image, ts)
+    face = face_detector.detect_for_video(image, ts)
+    frame = {"frame_idx": index, "timestamp_ms": ts}
+    if pose.pose_landmarks:
+        frame["pose"] = points(pose.pose_landmarks[0], include_visibility=True)
+        frame["pose_world"] = points(pose.pose_world_landmarks[0], include_visibility=True)
+    detected = hand_tracks(
+        hands,
+        pose.pose_landmarks[0] if pose.pose_landmarks else None,
+        previous,
+        width / height,
+    )
+    previous = {side: track[0] for side, track in detected.items()}
+    for side, track in detected.items():
+        frame[f"mano_{side}"] = points(track)
+    if face.face_blendshapes:
+        frame["blendshapes_rostro"] = {
+            shape.category_name: round(shape.score, 4) for shape in face.face_blendshapes[0]
+        }
+
+    return frame, previous
+
+
 def read_video(path):
     frames = []
     with ExitStack() as stack:
@@ -110,29 +138,9 @@ def read_video(path):
                 continue
             ts = round(index * 1000 / fps)
             height, width = bgr.shape[:2]
-            image = mp.Image(
-                image_format=mp.ImageFormat.SRGB, data=cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
+            frame, previous = landmark_frame(
+                bgr, ts, len(frames), (pose_detector, hand_detector, face_detector), previous
             )
-            pose = pose_detector.detect_for_video(image, ts)
-            hands = hand_detector.detect_for_video(image, ts)
-            face = face_detector.detect_for_video(image, ts)
-            frame = {"frame_idx": len(frames), "timestamp_ms": ts}
-            if pose.pose_landmarks:
-                frame["pose"] = points(pose.pose_landmarks[0], include_visibility=True)
-                frame["pose_world"] = points(pose.pose_world_landmarks[0], include_visibility=True)
-            detected = hand_tracks(
-                hands,
-                pose.pose_landmarks[0] if pose.pose_landmarks else None,
-                previous,
-                width / height,
-            )
-            previous = {side: track[0] for side, track in detected.items()}
-            for side, track in detected.items():
-                frame[f"mano_{side}"] = points(track)
-            if face.face_blendshapes:
-                frame["blendshapes_rostro"] = {
-                    shape.category_name: round(shape.score, 4) for shape in face.face_blendshapes[0]
-                }
             frames.append(frame)
     if len(frames) < 4:
         raise ValueError("Menos de cuatro cuadros decodificables.")

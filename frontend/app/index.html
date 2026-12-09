@@ -1,23 +1,50 @@
 <!doctype html>
-<html lang="es">
+<html lang="es-EC">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#f7f6fc" />
+    <meta name="theme-color" content="#E30F2D" />
     <meta name="description" content="{{espejo_y_catalogo_de_practica_de}}" />
     <link rel="manifest" href="/manifest.json" />
+    <link rel="icon" href="/brand/favicons/favicon-32x32.png" sizes="32x32" type="image/png" />
+    <link rel="icon" href="/brand/favicons/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/brand/pwa/apple-touch-icon.png" />
     <title>{{visena_aprende_lengua_de_senas_ecuatoriana}}</title>
     <link rel="stylesheet" href="/src/styles/app.css" />
   </head>
   <body>
     <div id="app">
+      <a class="btn btn-primary skip-link" id="skip-content" href="#welcome-title"
+        >Saltar al contenido</a
+      >
       <!-- view:header -->
+      <!-- view:bienvenida -->
       <!-- view:inicio -->
       <!-- view:tematica -->
       <!-- view:practica -->
-      <!-- view:historial -->
+      <!-- view:avance -->
+      <!-- view:quiosco -->
       <footer class="app-footer">
-        <small>{{visena_lengua_de_senas_ecuatoriana_universidad}}</small>
+        <div class="page-shell footer-inner">
+          <img
+            src="/brand/logos/visena-horizontal.svg"
+            width="1913"
+            height="488"
+            alt="Viseña · Lengua de Señas Ecuatoriana"
+            loading="lazy"
+            decoding="async"
+          />
+          <img
+            class="footer-logo-inverse"
+            src="/brand/logos/visena-horizontal-inverso.svg"
+            width="1913"
+            height="488"
+            alt="Viseña · Lengua de Señas Ecuatoriana"
+            loading="lazy"
+            decoding="async"
+          />
+          <small>Proyecto de la Universidad Católica de Cuenca</small>
+        </div>
       </footer>
     </div>
 

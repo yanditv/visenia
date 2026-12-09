@@ -1,11 +1,5 @@
 import type {
   CatalogoLsec,
-  Feedback,
-  Trayectoria,
-  IntentoPractica,
-  PracticaGuardada,
-  Historial,
-  Progreso,
   Evaluacion,
   FrameCaptura,
   IdReferencia,
@@ -50,18 +44,6 @@ export function frameLsec(
   };
 }
 
-export function claveParticipante(): string {
-  const nombre = "visenia-participant-key";
-  let clave = localStorage.getItem(nombre);
-  if (!clave || !/^[a-f0-9]{64}$/.test(clave)) {
-    clave = Array.from(crypto.getRandomValues(new Uint8Array(32)), (x) =>
-      x.toString(16).padStart(2, "0"),
-    ).join("");
-    localStorage.setItem(nombre, clave);
-  }
-  return clave;
-}
-
 export function clienteLsec(origen = "") {
   const base = `${origen.replace(/\/$/, "")}/api/v1/lsec`;
 
@@ -69,16 +51,16 @@ export function clienteLsec(origen = "") {
     path: string,
     signal?: AbortSignal,
     body?: object,
-    privada = false,
   ): Promise<T> {
     const response = await fetch(`${base}${path}`, {
       signal: signal ?? AbortSignal.timeout(15000),
+      credentials: "omit",
       headers: {
-        ...(privada && { "X-Participant-Key": claveParticipante() }),
         ...(body && { "Content-Type": "application/json" }),
       },
       ...(body && {
         method: "POST",
+        cache: "no-store",
         body: JSON.stringify(body),
       }),
     });
@@ -96,38 +78,6 @@ export function clienteLsec(origen = "") {
   }
 
   return {
-    trayectoria: () =>
-      request<Trayectoria>("/trayectoria", undefined, undefined, true),
-    estadoFeedback: () =>
-      request<{ groq_disponible: boolean; estado: Feedback["estado"] }>(
-        "/feedback/estado",
-      ),
-    feedback: (id: string, signal?: AbortSignal) =>
-      request<Feedback>(
-        "/feedback/" + encodeURIComponent(id),
-        signal,
-        {},
-        true,
-      ),
-    practicar: (intento: IntentoPractica, signal?: AbortSignal) =>
-      request<PracticaGuardada>("/practicas", signal, intento, true),
-    historial: (offset = 0, signal?: AbortSignal) =>
-      request<Historial>(
-        "/practicas?limite=20&offset=" + offset,
-        signal,
-        undefined,
-        true,
-      ),
-    progreso: (signal?: AbortSignal) =>
-      request<Progreso>("/progreso", signal, undefined, true),
-    exportar: async (formato: "csv" | "json") => {
-      const r = await fetch(base + "/exportaciones?formato=" + formato, {
-        headers: { "X-Participant-Key": claveParticipante() },
-        signal: AbortSignal.timeout(30000),
-      });
-      if (!r.ok) throw new Error("No se pudo exportar el historial.");
-      return r.blob();
-    },
     catalogo: (signal?: AbortSignal) =>
       request<CatalogoLsec>("/catalogo", signal),
     referenciasUrl: `${base}/referencias`,

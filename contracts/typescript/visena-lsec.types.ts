@@ -45,6 +45,7 @@ export type PlantillaLsec = {
   intervalo_video_ms: [number, number] | null;
   captura: Pick<Intento, "ancho" | "alto" | "frames" | "segmentacion">;
   rostro_requerido: boolean | null;
+  movimiento_dinamico?: boolean | null;
   blendshapes_clave: string[];
   calibracion: {
     puntaje_minimo: number;
@@ -99,6 +100,9 @@ export type Ejecucion = {
 };
 
 export type Evaluacion = {
+  coordinacion_desviacion?: number | null;
+  indicacion_verificada?: string | null;
+  motivo?: "movimiento_incompleto" | null;
   version_motor?: string | null;
   calibracion_aplicada?: {
     puntaje_minimo: number;
@@ -117,9 +121,15 @@ export type Evaluacion = {
 };
 
 export type Reconocimiento = {
+  motivo?: "movimiento_incompleto" | null;
   version_motor?: string | null;
   similitud?: Similitud | null;
-  estado: "experimental" | "datos_insuficientes" | "sin_referencias";
+  estado:
+    | "experimental"
+    | "datos_insuficientes"
+    | "sin_referencias"
+    | "sin_coincidencia"
+    | "ambigua";
   version_catalogo: string | null;
   candidatas: {
     id_referencia: IdReferencia;

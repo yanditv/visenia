@@ -1,6 +1,7 @@
 """Recognition, segmentation and evaluation of LSEC landmark sequences."""
 
 from datetime import UTC, datetime
+from itertools import chain
 from statistics import mean
 from time import perf_counter
 from uuid import uuid4
@@ -26,7 +27,17 @@ from app.contracts.lsec import (
     Timing,
 )
 from app.domain.lsec.lsec_catalog import Catalog
-from app.domain.lsec.lsec_matching import automatic_segment, compare_face, compare_manual, prepare
+from app.domain.lsec.lsec_matching import (
+    articulation_penalty,
+    automatic_segment,
+    compare_face,
+    compare_manual,
+    face_location_distance,
+    guided_observations,
+    missing_motion,
+    prepare,
+    reliable_side_with_partial_partner,
+)
 from app.domain.lsec.scoring_engine import distance_score
 
 
@@ -54,7 +65,10 @@ def segment_capture(attempt: Attempt, *, target_hand=None):
 # Distance giving 50/100 for one track. These geometric scales are shared
 # across the pilot and do not represent specialist-defined passing thresholds.
 SIMILARITY_HALF_DISTANCES = dict(zip(PARAMETERS, (0.10, 0.35, 0.25, 0.25, 0.20), strict=True))
-ENGINE_VERSION = "lsec-dtw-1"
+# Pilot decision limits, expressed in normalized geometric distance.
+MAX_RECOGNITION_DISTANCE = 1.0
+MIN_RELATIVE_LEAD = 0.10
+ENGINE_VERSION = "lsec-dtw-3"
 
 
 def practice_similarity(reference, parameters):
@@ -80,12 +94,65 @@ def practice_similarity(reference, parameters):
     )
 
 
-def recognize(attempt: Attempt, catalog: Catalog, segmentar: bool = False):
+def normalized_distance(distances):
+    return round(
+        mean(
+            metric.desviacion / SIMILARITY_HALF_DISTANCES[name]
+            for name, metric in distances.items()
+        ),
+        6,
+    )
+
+
+def reviewed_dynamic(reference):
+    if not reference.published:
+        return False
+    motion = reference.published["parametros_fonologicos"]["kinesema_movimiento"]
+    return motion["tipo_movimiento"] != "estatico"
+
+
+def exemplar_distance(reference, tracks, side, practice_hand, distances, with_anchor):
+    if any(item.desviacion is None for item in distances.values()):
+        return None
+    penalty = articulation_penalty(reference, tracks, side, practice_hand)
+    if penalty is None:
+        return None
+    distance = round(normalized_distance(distances) + penalty, 6)
+    if with_anchor:
+        anchor = face_location_distance(reference, tracks, side, practice_hand)
+        if anchor is not None:
+            distance = (distance * 4 + anchor / SIMILARITY_HALF_DISTANCES[PARAMETERS[2]]) / 5
+    return distance
+
+
+def background_matches(background, tracks, positive_distance):
+    for side, reference in background:
+        distances = compare_manual(reference, tracks, side)
+        value = exemplar_distance(reference, tracks, side, None, distances, True)
+        if value is not None and value <= positive_distance:
+            return True
+    return False
+
+
+def recognize(
+    attempt: Attempt,
+    catalog: Catalog,
+    segmentar: bool = False,
+    *,
+    strategy="v3",
+    variants=(),
+    background=(),
+    model_version=None,
+):
+    if strategy not in {"v3", "vecino", "consenso", "contraste"}:
+        raise ValueError("Estrategia de reconocimiento desconocida.")
+    multi = strategy in {"vecino", "consenso", "contraste"}
+    version = f"lsec-dtw-4/{strategy}/{model_version or 'base'}" if multi else ENGINE_VERSION
     if not catalog.references:
         return Recognition(
             estado="sin_referencias",
             version_catalogo=catalog.version,
-            version_motor=ENGINE_VERSION,
+            version_motor=version,
             candidatas=[],
         )
     if segmentar:
@@ -94,49 +161,95 @@ def recognize(attempt: Attempt, catalog: Catalog, segmentar: bool = False):
             return Recognition(
                 estado="datos_insuficientes",
                 version_catalogo=catalog.version,
-                version_motor=ENGINE_VERSION,
+                version_motor=version,
                 candidatas=[],
             )
         attempt = attempt.model_copy(update={"segmentacion": detected.segmentacion})
     tracks = prepare(attempt)
-    candidates = []
-    candidate_metrics = {}
-    for reference in catalog.references.values():
-        distances = compare_manual(
-            reference.tracks,
-            tracks,
-            reference.hand,
-            attempt.mano_practica if reference.allow_hand_switch else None,
+    # A frozen detector can re-submit the same observation with advancing timestamps.
+    # Include facial coefficients so a genuine non-manual change still counts.
+    signatures = {
+        (
+            tuple((p.x, p.y, p.z) for p in (f.mano_izquierda or [])),
+            tuple((p.x, p.y, p.z) for p in (f.mano_derecha or [])),
+            tuple(sorted((f.blendshapes_rostro or {}).items())),
         )
+        for f in attempt.gesture()
+        if f.mano_derecha or f.mano_izquierda
+    }
+    if len(signatures) < 4:
+        return Recognition(
+            estado="datos_insuficientes",
+            version_catalogo=catalog.version,
+            version_motor=version,
+            candidatas=[],
+        )
+    candidates = []
+    by_class = {}
+    reliable_side = reliable_side_with_partial_partner(tracks)
+    best_partial = float("inf")
+    for reference in chain(catalog.references.values(), variants if multi else ()):
+        # A broken second track can make a two-handed sign look like a one-handed sign.
+        # Use the surviving evidence only to withhold a weaker suggestion.
+        partial = reference.hand == "ambas" and reliable_side is not None
+        side = reliable_side if partial else reference.hand
+        practice_hand = attempt.mano_practica if reference.allow_hand_switch else None
+        distances = compare_manual(reference.tracks, tracks, side, practice_hand)
         if reference.facial_required:
             distances[PARAMETERS[-1]] = compare_face(
                 reference.tracks, tracks, True, reference.facial_keys
             )
-        if all(item.desviacion is not None for item in distances.values()):
-            candidate_metrics[reference.id] = distances
-            candidates.append(
-                Candidate(
-                    id_referencia=reference.id,
-                    glosa=reference.gloss,
-                    distancia=round(
-                        mean(
-                            metric.desviacion / SIMILARITY_HALF_DISTANCES[name]
-                            for name, metric in distances.items()
-                        ),
-                        6,
-                    ),
-                )
-            )
+        distance = exemplar_distance(
+            reference.tracks, tracks, side, practice_hand, distances, multi
+        )
+        if distance is None:
+            continue
+        if partial:
+            best_partial = min(best_partial, distance)
+            continue
+        by_class.setdefault(reference.id, []).append((distance, reference, distances))
+    for ref_id, matches in by_class.items():
+        matches.sort(key=lambda m: m[0])
+        distance = mean(m[0] for m in matches[:2]) if strategy == "consenso" else matches[0][0]
+        candidates.append(
+            Candidate(id_referencia=ref_id, glosa=matches[0][1].gloss, distancia=distance)
+        )
     candidates.sort(key=lambda item: (item.distancia, item.id_referencia))
     similarity = None
-    if candidates:
-        best = catalog.references[candidates[0].id_referencia]
-        similarity = practice_similarity(best, candidate_metrics[best.id])
+    reason = None
+    state = "datos_insuficientes"
+    if candidates and best_partial <= min(MAX_RECOGNITION_DISTANCE, candidates[0].distancia):
+        state = "datos_insuficientes"
+    elif candidates and candidates[0].distancia > MAX_RECOGNITION_DISTANCE:
+        state = "sin_coincidencia"
+    elif len(candidates) >= 2 and (
+        candidates[0].distancia >= (1 - MIN_RELATIVE_LEAD) * candidates[1].distancia
+    ):
+        state = "ambigua"
+    elif candidates:
+        _, best, metrics = by_class[candidates[0].id_referencia][0]
+        hand = attempt.mano_practica if best.allow_hand_switch else None
+        if (strategy == "v3" or (multi and reviewed_dynamic(best))) and missing_motion(
+            best.tracks, tracks, best.hand, hand
+        ):
+            state, reason = "datos_insuficientes", "movimiento_incompleto"
+        elif any(m.desviacion > 2.5 * SIMILARITY_HALF_DISTANCES[k] for k, m in metrics.items()):
+            state = "sin_coincidencia"
+        elif strategy == "contraste" and background_matches(
+            background, tracks, candidates[0].distancia
+        ):
+            state = "sin_coincidencia"
+        else:
+            state = "experimental"
+            similarity = practice_similarity(best, metrics)
     return Recognition(
-        estado="experimental" if candidates else "datos_insuficientes",
-        version_motor=ENGINE_VERSION,
+        estado=state,
+        motivo=reason,
+        version_motor=version,
         version_catalogo=catalog.version,
-        candidatas=candidates[:3],
+        candidatas=[c for c in candidates[:3] if c.distancia <= MAX_RECOGNITION_DISTANCE]
+        if similarity is not None
+        else [],
         similitud=similarity,
     )
 
@@ -215,7 +328,7 @@ def evaluate(attempt: EvaluationAttempt, catalog: Catalog, segmentar: bool = Fal
         if detected.segmentacion is None:
             return Evaluation(
                 estado="datos_insuficientes",
-                version_motor=ENGINE_VERSION,
+                version_motor="lsec-guia-4",
                 version_catalogo=catalog.version,
                 id_referencia=reference.id,
                 parametros={
@@ -243,6 +356,12 @@ def evaluate(attempt: EvaluationAttempt, catalog: Catalog, segmentar: bool = Fal
     )
     has_data = all(value.estado == "medido" for value in parameters.values())
     has_data &= reference.facial_required is not True or facial.estado == "medido"
+    incomplete = (
+        has_data
+        and reviewed_dynamic(reference)
+        and missing_motion(reference.tracks, tracks, reference.hand, practice_hand)
+    )
+    has_data &= not incomplete
     parameters[PARAMETERS[-1]] = facial
     state = "datos_insuficientes" if not has_data else "sin_calibracion"
     result = applied = None
@@ -281,14 +400,18 @@ def evaluate(attempt: EvaluationAttempt, catalog: Catalog, segmentar: bool = Fal
             ],
         )
         state = "evaluado"
+    coordination, hint = guided_observations(reference, tracks, practice_hand)
     return Evaluation(
         estado=state,
-        version_motor=ENGINE_VERSION,
+        coordinacion_desviacion=coordination,
+        indicacion_verificada=hint,
+        version_motor="lsec-guia-4",
         calibracion_aplicada=applied,
         version_catalogo=catalog.version,
         id_referencia=attempt.id_referencia,
         parametros=parameters,
         ejecucion=execution,
         latencia_ms=latency_ms,
+        motivo="movimiento_incompleto" if incomplete else None,
         similitud=practice_similarity(reference, parameters) if has_data else None,
     )

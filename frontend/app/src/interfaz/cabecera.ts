@@ -14,7 +14,11 @@ export function instalarCabecera(documento: Document) {
       }
     });
     menu.addEventListener('click', (evento) => {
-      if (evento.target instanceof Element && evento.target.closest('button')) {
+      if (
+        menu.classList.contains('advanced-tools') &&
+        evento.target instanceof Element &&
+        evento.target.closest('button')
+      ) {
         menu.open = false;
         if (menu.contains(documento.activeElement)) resumen.focus();
       }

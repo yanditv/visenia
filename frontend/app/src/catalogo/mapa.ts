@@ -8,7 +8,7 @@ export function renderLevelMap(
   isDemo: (reference: Nivel) => boolean,
   onStart: (referenceId: string) => void | Promise<void>,
   selectedReferenceId?: string,
-  mejoresNotas: ReadonlyMap<string, number> = new Map(),
+  mejoresNotas: ReadonlyMap<string, number | undefined> = new Map(),
   conservarSeleccion = false
 ): void {
   const view = document.getElementById('map-view')!;
@@ -27,10 +27,13 @@ export function renderLevelMap(
   title.textContent = name;
   document.getElementById('map-unit')!.textContent = mapa.unidad(unit);
   document.getElementById('map-description')!.textContent = subtitle;
-  document.getElementById('map-icon')!.textContent = icon;
+  const symbol = document.createElement('span');
+  symbol.dataset.lucide = icon;
+  document.getElementById('map-icon')!.replaceChildren(symbol);
   document.getElementById('map-availability')!.textContent = mapa.disponibles(references.length);
   path.replaceChildren();
   start.disabled = references.length === 0;
+  start.hidden = references.length === 0;
   detail.textContent = mapa.sinNiveles;
   description.textContent = mapa.proximamenteDescripcion;
   start.onclick = null;
@@ -40,7 +43,7 @@ export function renderLevelMap(
     detail.textContent = reference.glosa;
     description.textContent =
       'estado' in reference
-        ? 'Practica con una referencia experimental y recibe una calificación de similitud.'
+        ? 'Observa la guía y compara la forma y el recorrido de tus manos.'
         : isDemo(reference)
           ? mapa.demostracion
           : mapa.observa;
@@ -52,34 +55,43 @@ export function renderLevelMap(
     document.getElementById('level-number')!.textContent = mapa.nivel(index + 1);
   };
 
-  for (let index = 0; index < Math.max(6, references.length); index++) {
+  for (let index = 0; index < references.length; index++) {
     const reference = references[index];
     const item = document.createElement('li');
     item.className = 'level-stop';
     const node = document.createElement('button');
     node.type = 'button';
     node.className = 'level-node';
-    node.textContent = reference ? String(index + 1).padStart(2, '0') : '—';
+    const levelNumber = String(index + 1).padStart(2, '0');
+    node.textContent = reference ? levelNumber : '—';
     node.disabled = !reference;
     node.dataset.reference = reference?.id ?? '';
-    node.setAttribute('aria-label', mapa.etiqueta(index + 1, reference?.glosa));
+    node.setAttribute('aria-label', mapa.etiqueta(levelNumber, reference?.glosa));
     const label = document.createElement('span');
     label.className = 'level-name';
     label.textContent = reference?.glosa ?? mapa.proximamente;
     const state = document.createElement('span');
     state.className = 'level-state';
     const nota = reference ? mejoresNotas.get(reference.id) : undefined;
-    if (nota !== undefined) {
+    const practicada = reference && mejoresNotas.has(reference.id);
+    if (practicada) {
       node.dataset.practicado = 'true';
-      node.setAttribute('aria-label', `${reference.glosa}. Mejor nota ${nota} sobre 100`);
+      node.setAttribute(
+        'aria-label',
+        nota === undefined
+          ? `Nivel ${levelNumber}, ${reference.glosa}. Practicada`
+          : `Nivel ${levelNumber}, ${reference.glosa}. Mejor nota ${nota} sobre 100`
+      );
     }
     item.dataset.available = String(Boolean(reference));
     state.textContent =
       nota !== undefined
         ? `Mejor ${nota.toLocaleString('es-EC')}/100`
-        : reference
-          ? mapa.disponible
-          : mapa.inhabilitado;
+        : practicada
+          ? 'Practicada'
+          : reference
+            ? mapa.disponible
+            : mapa.inhabilitado;
     node.addEventListener('click', () => {
       view.dataset.selection = 'true';
       select(reference, index);

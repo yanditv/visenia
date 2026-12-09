@@ -106,6 +106,26 @@ def attempt(capture_frames=None, **extra):
     }
 
 
+def test_public_kiosk_evaluates_without_history_or_storage(client, tmp_path, monkeypatch):
+    _, path = client
+    pack(path, record("ref-hola"))
+    db = tmp_path / "kiosk.sqlite"
+    monkeypatch.setenv("VISENA_SQLITE_PATH", str(db))
+    with TestClient(app) as api:
+        assert api.get("/api/ready").json()["status"] == "ready"
+        response = api.post(
+            "/api/v1/lsec/evaluaciones", json=attempt(id_referencia="ref-hola", modo="kiosco")
+        )
+        assert response.status_code == 200
+        assert response.json()["ejecucion"]["frames_ejecucion"] == []
+        assert response.headers["Cache-Control"] == "no-store"
+        for route in ("practicas", "progreso", "trayectoria", "exportaciones", "feedback/estado"):
+            result = api.get(f"/api/v1/lsec/{route}", headers={"X-Participant-Key": "a" * 64})
+            assert result.status_code == 404
+        assert api.post("/api/v1/lsec/practicas", json=attempt()).status_code == 404
+    assert not db.exists()
+
+
 def test_inventory_without_landmarks_is_documentary(client):
     api, _ = client
     response = api.get("/api/v1/lsec/catalogo")
@@ -234,6 +254,59 @@ def test_free_recognition_distinguishes_required_facial_expressions(client):
     assert [row["id_referencia"] for row in missing["candidatas"]] == ["ref-c"]
 
 
+@pytest.mark.parametrize(
+    ("offsets", "capture_offset", "state"),
+    [([0], 0.48, "sin_coincidencia"), ([0, 0.2], 0.099, "ambigua"), ([0, 0], 0, "ambigua")],
+)
+def test_free_recognition_abstains_on_measurable_gestures(client, offsets, capture_offset, state):
+    api, path = client
+    pack(path, *(record(f"ref-{i}", offset=x) for i, x in enumerate(offsets)))
+    take = attempt(frames(capture_offset))
+    result = (
+        api.post("/api/v1/lsec/reconocimientos?segmentar=true", json=take).raise_for_status().json()
+    )
+    assert result["estado"] == state
+    assert result["candidatas"] == [] and result["similitud"] is None
+
+
+def test_bimanual_guided_segmentation_uses_overlapping_hand_tracks(client):
+    api, path = client
+    ref = record("ref-familia")
+    ref["referencia"]["mano_dominante"] = "ambas"
+    for frame in ref["referencia"]["frames"]:
+        frame["mano_izquierda"] = [dict(p, x=1 - p["x"]) for p in frame["mano_derecha"]]
+    pack(path, ref)
+    take = frames() + ref["referencia"]["frames"] + frames()
+    for i, frame in enumerate(take):
+        frame.update(frame_idx=i, timestamp_ms=i * 40)
+    result = (
+        api.post(
+            "/api/v1/lsec/evaluaciones?segmentar=true",
+            json=attempt(take, id_referencia="ref-familia"),
+        )
+        .raise_for_status()
+        .json()
+    )
+    assert result["similitud"]["puntaje"] == 100
+    times = result["ejecucion"]["senales_segmentacion"]
+    assert (times["timestamp_inicio_sena"], times["timestamp_fin_sena"]) == (320, 600)
+
+
+def test_broken_second_hand_does_not_turn_bimanual_sign_into_weaker_single_hand_match(client):
+    api, path = client
+    ref = record("ref-familia")
+    ref["referencia"]["mano_dominante"] = "ambas"
+    for frame in ref["referencia"]["frames"]:
+        frame["mano_izquierda"] = [dict(p, x=1 - p["x"]) for p in frame["mano_derecha"]]
+    pack(path, ref, record("ref-hola", offset=0.08))
+    take = ref["referencia"]["frames"]
+    for frame in take[4:]:
+        del frame["mano_izquierda"]
+    result = api.post("/api/v1/lsec/reconocimientos?segmentar=true", json=attempt(take)).json()
+    assert result["estado"] == "datos_insuficientes"
+    assert result["candidatas"] == [] and result["similitud"] is None
+
+
 @pytest.mark.parametrize("side", ["derecha", "izquierda"])
 def test_guided_segmentation_uses_the_practicing_hand(client, side):
     api, path = client
@@ -339,6 +412,14 @@ def test_typescript_engine_matches_http_verdict_and_distances(client):
     for frame in left:
         frame["mano_izquierda"] = [dict(p, x=1 - p["x"]) for p in frame.pop("mano_derecha")]
     takes.append(attempt(left, id_referencia="ref-hola", mano_practica="izquierda"))
+    delayed = frames()
+    del delayed[0]["mano_derecha"]
+    takes.append(attempt(delayed, id_referencia="ref-hola"))
+    # A hand can remain visible yet fail to perform a substantial reference movement.
+    still = frames()
+    for f in still:
+        f["mano_derecha"] = still[0]["mano_derecha"]
+    takes.append(attempt(still, id_referencia="ref-hola"))
     engine = (lsec_catalog.ROOT / "contracts/typescript/motor-lsec.ts").as_uri()
     script = (
         "import {readFileSync} from 'node:fs';"
@@ -356,6 +437,9 @@ def test_typescript_engine_matches_http_verdict_and_distances(client):
     for take, local in zip(takes, json.loads(command.stdout), strict=True):
         server = api.post("/api/v1/lsec/evaluaciones", json=take).json()
         assert local["estado"] == server["estado"]
+        assert local.get("motivo") == server.get("motivo")
+        assert local.get("indicacion_verificada") == server.get("indicacion_verificada")
+        assert local.get("coordinacion_desviacion") == server.get("coordinacion_desviacion")
         assert local["version_motor"] == server["version_motor"]
         assert local.get("calibracion_aplicada") == server.get("calibracion_aplicada")
         for key, metric in server["parametros"].items():
@@ -372,3 +456,23 @@ def test_typescript_engine_matches_http_verdict_and_distances(client):
                 assert local["ejecucion"]["resultado"]["puntaje_global"] == 100
         else:
             assert local["ejecucion"] is None
+
+
+def test_frozen_tracking_and_unfinished_dynamic_sign_do_not_confirm(client):
+    api, path = client
+    ref = record("ref-movimiento")
+    for i, f in enumerate(ref["referencia"]["frames"]):
+        for p in f["mano_derecha"]:
+            p["x"] += i * 0.02
+    pack(path, ref)
+    still = frames()
+    for f in still:
+        f["mano_derecha"] = still[0]["mano_derecha"]
+    r = api.post("/api/v1/lsec/reconocimientos", json=attempt(still)).json()
+    assert r["estado"] == "datos_insuficientes" and not r["candidatas"]
+    r = api.post(
+        "/api/v1/lsec/evaluaciones", json=attempt(still, id_referencia="ref-movimiento")
+    ).json()
+    assert (
+        r["motivo"] == "movimiento_incompleto" and r["ejecucion"] is None and r["similitud"] is None
+    )

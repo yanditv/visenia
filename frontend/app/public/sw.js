@@ -49,6 +49,7 @@ self.addEventListener('fetch', (event) => {
   if (
     event.request.method !== 'GET' ||
     url.origin !== self.location.origin ||
+    url.pathname === '/quiosco.json' ||
     /^\/(?:api|docs|redoc)(?:\/|$)/.test(url.pathname) ||
     !self.__VISENIA_PRECACHE
   )

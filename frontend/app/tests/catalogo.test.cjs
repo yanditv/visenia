@@ -306,3 +306,19 @@ test('la mano preferida solo cambia el encuadre de referencias alternables de un
     assert.equal(service.manoParaEncuadre('izquierda'), esperada);
   }
 });
+
+test('la guía interpola un corte breve de mano y respeta los huecos largos', () => {
+  const c = new CatalogoPlayerService();
+  const hand = x => Array.from({length:21}, (_,i)=>({x:x+i*0.001,y:0.5,z:0}));
+  const frames = [0,100,200,400,650].map((timestamp_ms,frame_idx) => ({timestamp_ms,frame_idx}));
+  frames[0].mano_derecha=hand(0.1);
+  frames[2].mano_derecha=hand(0.3);
+  frames[4].mano_derecha=hand(0.6);
+  c.catalogo = [{...references[0],frames,segmentacion:{frame_inicio_sena:0,frame_fin_sena:4}}];
+  c.selectSena(c.catalogo[0].id);
+  c.seekFrame(1);
+  assert.ok(Math.abs(c.update(performance.now()).landmarks.rightHand[0].x-0.2)<1e-6);
+  assert.equal(frames[1].mano_derecha,undefined);
+  c.seekFrame(3);
+  assert.equal(c.update(performance.now()).landmarks.rightHand,undefined);
+});

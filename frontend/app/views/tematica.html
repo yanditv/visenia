@@ -1,27 +1,36 @@
-<main id="map-view" class="page-shell map-view" hidden data-motion-view>
-  <div class="map-toolbar" data-motion-item>
-    <button id="btn-map-home" class="btn btn-secondary">{{mapa_volver}}</button>
+<main id="map-view" class="page-shell map-view" aria-labelledby="map-title" hidden>
+  <div class="view-toolbar">
+    <button type="button" id="btn-map-home" class="btn btn-secondary">
+      <span data-lucide="arrow-left"></span> {{mapa_volver}}
+    </button>
   </div>
+  <header class="unit-banner">
+    <span id="map-icon" class="map-icon" aria-hidden="true"></span>
+    <div>
+      <p id="map-unit" class="eyebrow"></p>
+      <h1 id="map-title" tabindex="-1"></h1>
+      <p id="map-description"></p>
+    </div>
+  </header>
   <div class="map-layout">
-    <section class="unit-map surface-card min-w-0" aria-labelledby="map-title">
-      <header class="unit-banner" data-motion-item>
-        <span id="map-icon" class="map-icon" aria-hidden="true"></span>
-        <div>
-          <p id="map-unit" class="eyebrow"></p>
-          <h2 id="map-title" tabindex="-1"></h2>
-          <p id="map-description"></p>
-        </div>
-      </header>
+    <section class="unit-map surface-card" aria-labelledby="levels-title">
+      <h2 id="levels-title">Niveles de la temática</h2>
       <p id="map-availability" class="map-availability" role="status"></p>
       <ol id="level-path" class="level-path" aria-label="{{mapa_camino}}"></ol>
     </section>
-    <aside class="level-card" aria-labelledby="level-title" data-motion-item>
+    <aside class="level-card surface-card" aria-labelledby="level-title">
       <p id="level-number" class="eyebrow"></p>
-      <h3 id="level-title"></h3>
+      <h2 id="level-title"></h2>
       <p id="level-description"></p>
-      <button id="btn-start-level" class="btn btn-primary" disabled>{{mapa_comenzar}}</button>
+      <button type="button" id="btn-start-level" class="btn btn-primary" disabled>
+        {{mapa_comenzar}} <span data-lucide="arrow-right"></span>
+      </button>
       <p class="map-help">{{mapa_ayuda}}</p>
-      <button id="btn-retry-levels" class="btn btn-secondary" hidden>
+      <button type="button" id="map-challenge" class="btn btn-secondary" hidden>
+        <span data-lucide="sparkles"></span> Jugar con esta temática
+      </button>
+      <button type="button" id="btn-retry-levels" class="btn btn-secondary" hidden>
+        <span data-lucide="refresh-cw"></span>
         {{reintentar_catalogo}}
       </button>
     </aside>

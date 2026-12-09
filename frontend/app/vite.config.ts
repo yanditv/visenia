@@ -18,7 +18,7 @@ export default defineConfig({
       closeBundle() {
         const dist = resolve(import.meta.dirname, 'dist');
         const files = readdirSync(dist, { recursive: true, withFileTypes: true })
-          .filter((entry) => entry.isFile() && entry.name !== 'sw.js')
+          .filter((entry) => entry.isFile() && !['sw.js', 'quiosco.json'].includes(entry.name))
           .map((entry) => resolve(entry.parentPath, entry.name))
           .sort();
         const hash = createHash('sha256');
@@ -33,6 +33,20 @@ export default defineConfig({
             `self.__VISENIA_PRECACHE = ${JSON.stringify(paths)};\n` +
             source
         );
+      },
+    },
+    {
+      name: 'visenia-vision-dev',
+      configureServer(server) {
+        server.middlewares.use((request, _response, next) => {
+          const url = new URL(request.url ?? '/', 'http://localhost');
+          // MediaPipe imports its worker runtime as a module. Serve the vendor file unchanged.
+          if (/^\/wasm\/vision_wasm_(?:module_|nosimd_)?internal\.js$/.test(url.pathname)) {
+            url.searchParams.delete('import');
+            request.url = url.pathname + url.search;
+          }
+          next();
+        });
       },
     },
     {
