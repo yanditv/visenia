@@ -10,7 +10,7 @@ from app.api import health, lsec
 from app.domain.lsec.evaluation import ReferenceUnavailable
 
 
-def create_app(*, lifespan=None, extra_headers=()):
+def create_app(*, lifespan=None, extra_headers=(), extra_methods=()):
     app = FastAPI(
         title="Viseña LSEC",
         version="1.0.0",
@@ -27,7 +27,7 @@ def create_app(*, lifespan=None, extra_headers=()):
             ).split(",")
             if value.strip()
         ],
-        allow_methods=["GET", "POST"],
+        allow_methods=["GET", "POST", *extra_methods],
         allow_headers=["Content-Type", *extra_headers],
     )
     app.include_router(health.router)

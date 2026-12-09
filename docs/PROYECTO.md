@@ -12,10 +12,12 @@ El quiosco ofrece observación guiada, práctica dirigida, reconocimiento libre,
 backend/
   app/
     main.py                  # composición de FastAPI, CORS y errores
+    legacy.py                # API interna con almacenamiento (historial y laboratorio)
+    lab_api.py               # rutas /api/v1/lab del laboratorio LOPDP
     api/                     # rutas HTTP, dependencias y límites de captura
     contracts/               # modelos Pydantic de entrada y salida
     domain/lsec/             # catálogo, métricas, reconocimiento y evaluación
-    services/                # casos de uso de práctica y coaching
+    services/                # casos de uso de práctica, coaching y lab_storage
     integrations/            # cliente HTTP de Groq
     repositories/            # resultados, historial y caché de consejos
     db.py                    # conexiones, transacciones y migraciones
@@ -48,7 +50,7 @@ Vite compone las vistas y compila Tailwind. Los componentes de cada función con
 
 Lucide aporta los iconos y las transiciones CSS respetan la preferencia de movimiento reducido.
 
-FastAPI valida las solicitudes y evalúa en memoria. El dominio geométrico comparte convenciones y pruebas de paridad con el motor TypeScript. La API histórica con persistencia se mantiene en una aplicación separada. [Instalación y privacidad del quiosco](QUIOSCO.md)
+FastAPI valida las solicitudes y evalúa en memoria. El dominio geométrico comparte convenciones y pruebas de paridad con el motor TypeScript. La API histórica con persistencia se mantiene en una aplicación separada, que también aloja el laboratorio de investigación. [Instalación y privacidad del quiosco](QUIOSCO.md) · [Laboratorio LOPDP](LABORATORIO.md)
 
 Docker conserva el nombre de proyecto `deploy` y el volumen `deploy_pgdata`. La configuración existente está en `deploy/.env`.
 
@@ -80,6 +82,8 @@ La API histórica `app.legacy:app` conserva el almacenamiento, la autorización 
 | --- | --- |
 | DATABASE_URL | Conexión PostgreSQL para la API histórica interna. |
 | VISENA_SQLITE_PATH | Ruta SQLite para la API histórica interna y sus pruebas. |
+| VISENA_LAB_PIN | PIN del laboratorio de investigación en la API interna. Define uno propio en cada instalación. |
+| VISENA_LAB_DB_PATH | Ruta SQLite del laboratorio cuando no hay `DATABASE_URL`. |
 | VISENA_LSEC_DRAFTS | Paquete experimental alternativo. Por defecto utiliza backend/resources/lsec-experimental.json. Una cadena vacía deshabilita los borradores. |
 | VISENA_LSEC_CATALOG | Archivo de referencias revisadas. Por defecto backend/data/lsec/catalogo.json. |
 | CORS_ORIGINS | Orígenes permitidos, separados por comas. |
@@ -200,6 +204,6 @@ La restauración se realiza con pg_restore en una base elegida para recuperació
 
 ## Diagnóstico
 
-En la API pública, /api/health indica que el proceso está activo y /api/ready comprueba el catálogo. En la API histórica interna, /api/ready comprueba el almacenamiento y devuelve 503 cuando no está disponible.
+En la API pública, /api/health indica que el proceso está activo y /api/ready comprueba el catálogo. En la API histórica interna, /api/ready comprueba el almacenamiento y devuelve 503 cuando no está disponible. Las rutas /api/v1/lab solo existen en esa API interna; si responden 404, el servicio activo es `app.main:app`.
 
 Si faltan niveles, comprueba el catálogo y las rutas configuradas. Si una toma carece de calificación, revisa la continuidad de manos y hombros. Una similitud baja requiere revisar la comparación y las referencias. La precisión general del reconocedor, la revisión lingüística y las pruebas con participantes siguen siendo trabajo de validación del producto.

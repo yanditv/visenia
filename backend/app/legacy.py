@@ -8,6 +8,7 @@ from fastapi.responses import JSONResponse
 
 from app.api import health, practices
 from app.db import StorageUnavailable, connection, execute, initialize
+from app.lab_api import router as lab_router
 from app.main import create_app
 from app.repositories.practices import AttemptConflict
 
@@ -18,8 +19,13 @@ async def lifespan(app):
     yield
 
 
-app = create_app(lifespan=lifespan, extra_headers=["X-Participant-Key"])
+app = create_app(
+    lifespan=lifespan,
+    extra_headers=["X-Participant-Key", "X-Lab-Pin"],
+    extra_methods=["DELETE"],
+)
 app.include_router(practices.router)
+app.include_router(lab_router)
 
 
 def storage_ready():
@@ -63,6 +69,7 @@ async def legacy_results(request: Request, call_next):
             "/api/v1/lsec/exportaciones",
             "/api/v1/lsec/trayectoria",
             "/api/v1/lsec/feedback",
+            "/api/v1/lab",
         )
     ):
         response.headers["Cache-Control"] = "no-store"
