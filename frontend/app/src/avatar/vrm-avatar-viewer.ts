@@ -38,6 +38,8 @@ const FINGER_FLEX_LIMITS: readonly (readonly [number, number])[] = [
   [-0.1, 1.9],
   [-0.1, 1.4],
 ];
+/** Flexión (rad) de las falanges media y distal que se toma como ruido de una mano recta. */
+const FINGER_FLEX_DEADZONE = 0.12;
 /** Apertura lateral máxima (rad) de la falange proximal respecto de su metacarpiano. */
 const FINGER_SPREAD_LIMIT = 0.3;
 
@@ -73,8 +75,6 @@ export class VrmAvatarViewer {
   private framingPoint = new THREE.Vector3();
   private lastHandAt = { leftHand: -Infinity, rightHand: -Infinity };
   private handRetained = false;
-  /** Lado de la palma (+1/-1 sobre la normal medida) que se conserva mientras la mano está plana. */
-  private palmSign = { left: 1, right: 1 };
   private clock: THREE.Clock;
   private isAnimating: boolean = false;
   private animationFrame: number | null = null;
@@ -1072,12 +1072,11 @@ export class VrmAvatarViewer {
     if (palmLength < 1e-6 || normal.lengthSq() < 1e-12) return;
     forward.normalize();
     normal.normalize();
-    // La palma es el lado hacia el que se curvan los dedos; con la mano plana se conserva el último.
-    this.palmSign ??= { left: 1, right: 1 };
-    let curl = 0;
-    for (const start of FINGER_STARTS) curl += direction(start + 3, start).dot(normal);
-    if (Math.abs(curl) > palmLength * 0.3) this.palmSign[side] = Math.sign(curl);
-    const palmNormal = normal.multiplyScalar(this.palmSign[side]);
+    // El lado de la palma sale de la quiralidad, no de la curvatura: una mano abierta que se arquea
+    // hacia atrás invertía el lado y su hiperextensión se dibujaba como garra. El detector recibe
+    // el vídeo sin espejar, así que el lado derecho del avatar (reflejo) recibe la mano izquierda
+    // anatómica, para la que avance × (meñique→índice) apunta a la palma; en la derecha, al dorso.
+    const palmNormal = normal.multiplyScalar(side === 'right' ? 1 : -1);
     const towardThumb = new THREE.Vector3().crossVectors(palmNormal, forward);
     if (towardThumb.dot(direction(5, 17)) < 0) towardThumb.negate();
     // Ángulo con signo de `b` respecto de `a`, positivo hacia la palma.
@@ -1101,10 +1100,14 @@ export class VrmAvatarViewer {
       const meta = direction(start, 0);
       const segments = [1, 2, 3].map((k) => direction(start + k, start + k - 1));
       if (meta.lengthSq() < 1e-12 || segments.some((s) => s.lengthSq() < 1e-12)) return;
+      // Media y distal casi no se hiperextienden: el ruido de profundidad solo pasaría hacia la
+      // palma y se acumularía como curvatura, por eso la flexión leve se descarta.
+      const hinge = (angle: number) =>
+        angle > 0 ? Math.max(0, angle - FINGER_FLEX_DEADZONE) : angle;
       const flex = [
         THREE.MathUtils.clamp(bend(meta, segments[0]), ...FINGER_FLEX_LIMITS[0]),
-        THREE.MathUtils.clamp(bend(segments[0], segments[1]), ...FINGER_FLEX_LIMITS[1]),
-        THREE.MathUtils.clamp(bend(segments[1], segments[2]), ...FINGER_FLEX_LIMITS[2]),
+        THREE.MathUtils.clamp(hinge(bend(segments[0], segments[1])), ...FINGER_FLEX_LIMITS[1]),
+        THREE.MathUtils.clamp(hinge(bend(segments[1], segments[2])), ...FINGER_FLEX_LIMITS[2]),
       ];
       // La apertura se mide con el dedo extendido; al cerrarlo, la proyección deja de ser fiable.
       const spread =

@@ -125,24 +125,26 @@ for (const avatar of AVATARES_CULTURALES) {
 
   test(`[${avatar.id}] un puño cierra los dedos hacia la palma en ambas manos`, () => {
     const p = (x, y, z = 0) => ({ x, y, z, visibility: 1 });
-    // Palma frente a la cámara (z hacia ella negativo) con los dedos hacia arriba.
-    const mano = (cerrada) => {
+    // Palma frente a la cámara (z hacia ella negativo), dedos hacia arriba, vídeo sin espejar: la
+    // mano izquierda anatómica (lado derecho del avatar) tiene el pulgar hacia x menor.
+    const mano = (side, forma) => {
       const h = Array.from({ length: 21 }, () => p(0.5, 0.7));
       for (let k = 1; k < 5; k++) h[k] = p(0.5 - 0.025 * k, 0.68 - 0.015 * k);
       [5, 9, 13, 17].forEach((start, f) => {
         const x = 0.47 + f * 0.02;
         h[start] = p(x, 0.6);
         for (let k = 1; k < 4; k++)
-          h[start + k] = cerrada
-            ? p(x, 0.6 + [0, 0.02, 0.035][k - 1], -[0.03, 0.03, 0.012][k - 1])
-            : p(x, 0.6 - 0.025 * k);
+          h[start + k] =
+            forma === 'puno'
+              ? p(x, 0.6 + [0, 0.02, 0.035][k - 1], -[0.03, 0.03, 0.012][k - 1])
+              : p(x, 0.6 - 0.025 * k, forma === 'arqueada' ? 0.006 * k * k : 0);
       });
-      return h;
+      return side === 'right' ? h : h.map((q) => ({ ...q, x: 1 - q.x }));
     };
     for (const side of ['left', 'right']) {
-      const distancia = (cerrada) => {
+      const distancia = (forma) => {
         const { viewer, humanoid } = cargarAvatar(avatar.url);
-        for (let i = 0; i < 90; i++) viewer.applyFingerArticulations(mano(cerrada), side);
+        for (let i = 0; i < 90; i++) viewer.applyFingerArticulations(mano(side, forma), side);
         const pos = (name) =>
           humanoid.getNormalizedBoneNode(side + name).getWorldPosition(new THREE.Vector3());
         const wrist = humanoid.getNormalizedBoneNode(side + 'Hand');
@@ -155,11 +157,15 @@ for (const avatar of AVATARES_CULTURALES) {
           haciaPalma: punta.sub(pos('MiddleProximal')).dot(palma),
         };
       };
-      const abierta = distancia(false),
-        puno = distancia(true);
+      const abierta = distancia('abierta'),
+        puno = distancia('puno'),
+        arqueada = distancia('arqueada');
       assert.ok(puno.alcance < abierta.alcance * 0.8, `${side}: el puño acorta el alcance`);
       assert.ok(puno.haciaPalma > 0.01, `${side}: los dedos cierran hacia la palma`);
       assert.ok(Math.abs(abierta.haciaPalma) < 0.01, `${side}: la mano abierta queda plana`);
+      // HOLA: la palma abierta suele arquear los dedos hacia atrás; no debe verse como garra.
+      assert.ok(arqueada.haciaPalma < 0.003, `${side}: la mano arqueada no se cierra`);
+      assert.ok(arqueada.alcance > abierta.alcance * 0.97, `${side}: la mano arqueada no encoge`);
     }
   });
 
