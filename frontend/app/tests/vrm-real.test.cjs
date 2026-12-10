@@ -123,6 +123,46 @@ for (const avatar of AVATARES_CULTURALES) {
     }
   });
 
+  test(`[${avatar.id}] un puño cierra los dedos hacia la palma en ambas manos`, () => {
+    const p = (x, y, z = 0) => ({ x, y, z, visibility: 1 });
+    // Palma frente a la cámara (z hacia ella negativo) con los dedos hacia arriba.
+    const mano = (cerrada) => {
+      const h = Array.from({ length: 21 }, () => p(0.5, 0.7));
+      for (let k = 1; k < 5; k++) h[k] = p(0.5 - 0.025 * k, 0.68 - 0.015 * k);
+      [5, 9, 13, 17].forEach((start, f) => {
+        const x = 0.47 + f * 0.02;
+        h[start] = p(x, 0.6);
+        for (let k = 1; k < 4; k++)
+          h[start + k] = cerrada
+            ? p(x, 0.6 + [0, 0.02, 0.035][k - 1], -[0.03, 0.03, 0.012][k - 1])
+            : p(x, 0.6 - 0.025 * k);
+      });
+      return h;
+    };
+    for (const side of ['left', 'right']) {
+      const distancia = (cerrada) => {
+        const { viewer, humanoid } = cargarAvatar(avatar.url);
+        for (let i = 0; i < 90; i++) viewer.applyFingerArticulations(mano(cerrada), side);
+        const pos = (name) =>
+          humanoid.getNormalizedBoneNode(side + name).getWorldPosition(new THREE.Vector3());
+        const wrist = humanoid.getNormalizedBoneNode(side + 'Hand');
+        const palma = new THREE.Vector3(0, -1, 0).applyQuaternion(
+          wrist.getWorldQuaternion(new THREE.Quaternion())
+        );
+        const punta = pos('MiddleDistal');
+        return {
+          alcance: punta.distanceTo(pos('Hand')),
+          haciaPalma: punta.sub(pos('MiddleProximal')).dot(palma),
+        };
+      };
+      const abierta = distancia(false),
+        puno = distancia(true);
+      assert.ok(puno.alcance < abierta.alcance * 0.8, `${side}: el puño acorta el alcance`);
+      assert.ok(puno.haciaPalma > 0.01, `${side}: los dedos cierran hacia la palma`);
+      assert.ok(Math.abs(abierta.haciaPalma) < 0.01, `${side}: la mano abierta queda plana`);
+    }
+  });
+
   test(`[${avatar.id}] los dos antebrazos cruzan el pecho y vuelven a abrirse en el esqueleto`, () => {
     const { viewer, humanoid } = cargarAvatar(avatar.url);
     viewer.centerModel(viewer.currentVrm);

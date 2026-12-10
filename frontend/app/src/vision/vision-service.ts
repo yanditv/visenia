@@ -321,8 +321,30 @@ export class VisionService {
           assignHand('leftHand', hands[direct <= crossed ? 0 : 1]);
           assignHand('rightHand', hands[direct <= crossed ? 1 : 0]);
         } else if (hands.length === 1) {
-          if (cost(hands[0], 'left') <= cost(hands[0], 'right')) assignHand('leftHand', hands[0]);
-          else assignHand('rightHand', hands[0]);
+          const hand = hands[0];
+          const toLeft = cost(hand, 'left'),
+            toRight = cost(hand, 'right');
+          let left = toLeft <= toRight;
+          // Con una mano oculta, Pose suele dibujar ambas muñecas sobre la visible: si quedan casi a
+          // la misma distancia, decide la continuidad temporal y, sin ella, la etiqueta.
+          const palm = Math.hypot(
+            (hand.points[9].x - hand.points[0].x) * aspect,
+            hand.points[9].y - hand.points[0].y
+          );
+          if (Math.abs(toLeft - toRight) < palm * 0.5) {
+            const since = (side: 'left' | 'right') => {
+              const prev = this.previousHands[side];
+              return prev
+                ? Math.hypot((hand.points[0].x - prev.x) * aspect, hand.points[0].y - prev.y)
+                : Infinity;
+            };
+            const fromLeft = since('left'),
+              fromRight = since('right');
+            if (fromLeft !== fromRight) left = fromLeft < fromRight;
+            else if (hand.category === 'Right' || hand.category === 'Left')
+              left = hand.category === 'Right';
+          }
+          assignHand(left ? 'leftHand' : 'rightHand', hand);
         }
         this.previousHands = { left: result.leftHand?.[0], right: result.rightHand?.[0] };
       }

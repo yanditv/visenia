@@ -22,6 +22,32 @@ export const VRM_MODEL_URL = '/models/ModeloPRUEBAV3.0.vrm';
 /** Tope de píxeles dibujados: una pantalla grande no multiplica el costo de GPU. */
 const MAX_DRAW_PIXELS = 1_000_000;
 
+/** Ángulo del brazo en reposo respecto de la pose en T del rig normalizado. */
+const ARM_REST_ANGLE = 1.32;
+
+/** Una muñeca sin mano propia a menos de esta fracción del ancho de hombros de la otra mano. */
+const GHOST_WRIST_SPAN = 0.3;
+/** Ausencia de mano propia tras la cual esa muñeca coincidente se trata como fantasma. */
+const GHOST_WRIST_MS = 250;
+
+const FINGER_NAMES = ['Index', 'Middle', 'Ring', 'Little'] as const;
+const FINGER_STARTS = [5, 9, 13, 17] as const;
+/** Flexión permitida (rad) en proximal, media y distal: poca hiperextensión, cierre completo. */
+const FINGER_FLEX_LIMITS: readonly (readonly [number, number])[] = [
+  [-0.35, 1.65],
+  [-0.1, 1.9],
+  [-0.1, 1.4],
+];
+/** Apertura lateral máxima (rad) de la falange proximal respecto de su metacarpiano. */
+const FINGER_SPREAD_LIMIT = 0.3;
+
+function armRestQuat(side: 'left' | 'right', sway = 0): THREE.Quaternion {
+  const angle = ARM_REST_ANGLE + sway;
+  return new THREE.Quaternion().setFromEuler(
+    new THREE.Euler(0, 0, side === 'right' ? angle : -angle)
+  );
+}
+
 export interface VrmAvatarConfig {
   /** Contenedor HTML donde se montará el canvas Three.js */
   container: HTMLElement;
@@ -47,6 +73,8 @@ export class VrmAvatarViewer {
   private framingPoint = new THREE.Vector3();
   private lastHandAt = { leftHand: -Infinity, rightHand: -Infinity };
   private handRetained = false;
+  /** Lado de la palma (+1/-1 sobre la normal medida) que se conserva mientras la mano está plana. */
+  private palmSign = { left: 1, right: 1 };
   private clock: THREE.Clock;
   private isAnimating: boolean = false;
   private animationFrame: number | null = null;
@@ -535,13 +563,27 @@ export class VrmAvatarViewer {
       const shoulderName = (side + 'Shoulder') as VRMHumanBoneName;
       const upperName = (side + 'UpperArm') as VRMHumanBoneName;
       const lowerName = (side + 'LowerArm') as VRMHumanBoneName;
-      const rest = new THREE.Quaternion().setFromEuler(
-        new THREE.Euler(0, 0, side === 'right' ? 1.32 : -1.32)
-      );
-      const hand = side === 'right' ? landmarks.leftHand : landmarks.rightHand;
+      const rest = armRestQuat(side);
+      const handKey = side === 'right' ? 'leftHand' : 'rightHand';
+      const hand = landmarks[handKey];
       const handWorld = side === 'right' ? landmarks.leftHandWorld : landmarks.rightHandWorld;
+      const otherHand = side === 'right' ? landmarks.rightHand : landmarks.leftHand;
+      const ghostWrist = this.isGhostWrist(
+        imgPose?.[wrist],
+        hand,
+        otherHand,
+        imgPose,
+        imgAspect,
+        handKey
+      );
       let behindHead = false;
-      if (pose && visible(shoulder) && pose[elbow] && (visible(elbow) || hand?.length === 21)) {
+      if (
+        !ghostWrist &&
+        pose &&
+        visible(shoulder) &&
+        pose[elbow] &&
+        (visible(elbow) || hand?.length === 21)
+      ) {
         const upperDirection = direction(pose[shoulder], pose[elbow]);
         const upperNormY =
           upperDirection.lengthSq() > 1e-10 ? upperDirection.y / upperDirection.length() : 0;
@@ -649,10 +691,12 @@ export class VrmAvatarViewer {
         const little = wrist + 2,
           index = wrist + 4;
         const prayerPalm =
+          !ghostWrist &&
           !behindHead &&
           wristsTogetherCentral &&
           !!(imgPose?.[elbow] && imgPose?.[wrist] && imgPose[wrist].y < imgPose[elbow].y - 0.04);
         const hasPalm =
+          !ghostWrist &&
           !behindHead &&
           !prayerPalm &&
           !!pose &&
@@ -682,6 +726,30 @@ export class VrmAvatarViewer {
           .getNormalizedBoneNode(name as VRMHumanBoneName)
           ?.quaternion.copy(q.normalize());
     }
+  }
+
+  /**
+   * Con una mano fuera de cuadro, Pose suele dibujar su muñeca sobre la mano visible; seguirla
+   * cruza el brazo sobre el pecho. Si este lado no tiene mano y su muñeca cae sobre la otra mano
+   * (con poca visibilidad o sin mano propia desde hace un rato), el brazo vuelve a reposo.
+   */
+  private isGhostWrist(
+    wrist: LandmarkPoint | undefined,
+    hand: LandmarkPoint[] | undefined,
+    otherHand: LandmarkPoint[] | undefined,
+    pose: LandmarkPoint[] | undefined,
+    aspect: number,
+    handKey: 'leftHand' | 'rightHand'
+  ): boolean {
+    if (hand?.length === 21 || otherHand?.length !== 21 || !wrist || !pose?.[11] || !pose[12])
+      return false;
+    const span = Math.hypot((pose[11].x - pose[12].x) * aspect, pose[11].y - pose[12].y);
+    if (!(span > 0.05)) return false;
+    const gap = Math.hypot((wrist.x - otherHand[0].x) * aspect, wrist.y - otherHand[0].y);
+    if (gap > span * GHOST_WRIST_SPAN) return false;
+    if ((wrist.visibility ?? 1) < 0.5) return true;
+    const now = this.latestCaptureTime;
+    return now !== undefined && now - this.lastHandAt[handKey] > GHOST_WRIST_MS;
   }
 
   // La posición en imagen fija el destino. La profundidad corporal y el codo fijan el plano de flexión.
@@ -837,19 +905,26 @@ export class VrmAvatarViewer {
     }
     manager.setValue('blinkLeft', value('eyeBlinkRight'));
     manager.setValue('blinkRight', value('eyeBlinkLeft'));
-    manager.setValue('aa', Math.min(1, opening * 1.4 * (1 - value('mouthFunnel') * 0.4)));
+    // Zonas muertas: el reposo y la concentración del usuario no deben abrir la boca, mostrar los
+    // dientes ni fruncir el ceño del avatar; un gesto marcado conserva su intensidad completa.
+    const beyond = (x: number, rest: number, full: number) =>
+      THREE.MathUtils.clamp((x - rest) / (full - rest), 0, 1);
+    manager.setValue('aa', beyond(opening, 0.12, 0.85) * (1 - value('mouthFunnel') * 0.4));
     manager.setValue('oh', Math.min(1, value('mouthFunnel') * 1.2));
     manager.setValue('ou', Math.min(1, value('mouthPucker') * 1.2));
     manager.setValue(
       'ee',
-      Math.min(1, (value('mouthStretchLeft') + value('mouthStretchRight')) * 0.7)
+      beyond((value('mouthStretchLeft') + value('mouthStretchRight')) / 2, 0.1, 0.65)
     );
     manager.setValue(
       'ih',
-      Math.min(1, (value('mouthUpperUpLeft') + value('mouthUpperUpRight')) * 0.6)
+      beyond((value('mouthUpperUpLeft') + value('mouthUpperUpRight')) / 2, 0.1, 0.7)
     );
     manager.setValue('happy', (value('mouthSmileLeft') + value('mouthSmileRight')) / 2);
-    manager.setValue('angry', (value('browDownLeft') + value('browDownRight')) / 2);
+    manager.setValue(
+      'angry',
+      beyond((value('browDownLeft') + value('browDownRight')) / 2, 0.25, 1)
+    );
     manager.setValue('sad', (value('mouthFrownLeft') + value('mouthFrownRight')) / 2);
     manager.setValue(
       'surprised',
@@ -953,17 +1028,12 @@ export class VrmAvatarViewer {
       );
     this.orientPalm(side, direction(0, 9), direction(17, 5));
     const rig = this.currentVrm.humanoid;
-    for (const [finger, start] of [
-      ['Thumb', 1],
-      ['Index', 5],
-      ['Middle', 9],
-      ['Ring', 13],
-      ['Little', 17],
-    ] as const) {
-      const joints =
-        finger === 'Thumb'
-          ? ['Metacarpal', 'Proximal', 'Distal']
-          : ['Proximal', 'Intermediate', 'Distal'];
+    this.applyFingerHinges(side, direction);
+    // El pulgar no flexiona en un solo plano: conserva el mapeo directo de cada segmento.
+    {
+      const finger = 'Thumb',
+        start = 1;
+      const joints = ['Metacarpal', 'Proximal', 'Distal'];
       for (const [i, joint] of joints.entries()) {
         const name = (side + finger + joint) as VRMHumanBoneName;
         const bone = rig.getNormalizedBoneNode(name);
@@ -983,6 +1053,75 @@ export class VrmAvatarViewer {
         );
       }
     }
+  }
+
+  /**
+   * Índice a meñique como bisagras medidas en la base de la palma detectada, no en la muñeca del
+   * avatar (que va retrasada por el suavizado). La falange proximal flexiona y abre con límite; la
+   * media y la distal solo flexionan hacia la palma. Sin estos límites, el ruido de profundidad de
+   * MediaPipe se convertía en giros laterales y torsiones: dedos en garra con la mano abierta.
+   */
+  private applyFingerHinges(
+    side: 'right' | 'left',
+    direction: (a: number, b: number) => THREE.Vector3
+  ): void {
+    const rig = this.currentVrm!.humanoid;
+    const forward = direction(9, 0);
+    const normal = new THREE.Vector3().crossVectors(forward, direction(5, 17));
+    const palmLength = forward.length();
+    if (palmLength < 1e-6 || normal.lengthSq() < 1e-12) return;
+    forward.normalize();
+    normal.normalize();
+    // La palma es el lado hacia el que se curvan los dedos; con la mano plana se conserva el último.
+    this.palmSign ??= { left: 1, right: 1 };
+    let curl = 0;
+    for (const start of FINGER_STARTS) curl += direction(start + 3, start).dot(normal);
+    if (Math.abs(curl) > palmLength * 0.3) this.palmSign[side] = Math.sign(curl);
+    const palmNormal = normal.multiplyScalar(this.palmSign[side]);
+    const towardThumb = new THREE.Vector3().crossVectors(palmNormal, forward);
+    if (towardThumb.dot(direction(5, 17)) < 0) towardThumb.negate();
+    // Ángulo con signo de `b` respecto de `a`, positivo hacia la palma.
+    const bend = (a: THREE.Vector3, b: THREE.Vector3) => {
+      const axis = new THREE.Vector3().crossVectors(a, palmNormal);
+      if (axis.lengthSq() < 1e-12) return 0;
+      axis.normalize();
+      const pa = a.clone().addScaledVector(axis, -a.dot(axis));
+      const pb = b.clone().addScaledVector(axis, -b.dot(axis));
+      if (pa.lengthSq() < 1e-12 || pb.lengthSq() < 1e-12) return 0;
+      return Math.atan2(new THREE.Vector3().crossVectors(pa, pb).dot(axis), pa.dot(pb));
+    };
+    const lateral = (v: THREE.Vector3) =>
+      Math.asin(THREE.MathUtils.clamp(v.clone().normalize().dot(towardThumb), -1, 1));
+    // Rig normalizado en pose en T: dedos sobre ±X, palma hacia -Y, pulgar hacia +Z.
+    const flexSign = side === 'left' ? -1 : 1;
+    const zAxis = new THREE.Vector3(0, 0, 1);
+    const yAxis = new THREE.Vector3(0, 1, 0);
+    FINGER_NAMES.forEach((finger, f) => {
+      const start = FINGER_STARTS[f];
+      const meta = direction(start, 0);
+      const segments = [1, 2, 3].map((k) => direction(start + k, start + k - 1));
+      if (meta.lengthSq() < 1e-12 || segments.some((s) => s.lengthSq() < 1e-12)) return;
+      const flex = [
+        THREE.MathUtils.clamp(bend(meta, segments[0]), ...FINGER_FLEX_LIMITS[0]),
+        THREE.MathUtils.clamp(bend(segments[0], segments[1]), ...FINGER_FLEX_LIMITS[1]),
+        THREE.MathUtils.clamp(bend(segments[1], segments[2]), ...FINGER_FLEX_LIMITS[2]),
+      ];
+      // La apertura se mide con el dedo extendido; al cerrarlo, la proyección deja de ser fiable.
+      const spread =
+        THREE.MathUtils.clamp(
+          lateral(segments[0]) - lateral(meta),
+          -FINGER_SPREAD_LIMIT,
+          FINGER_SPREAD_LIMIT
+        ) * Math.max(0, Math.cos(flex[0]));
+      (['Proximal', 'Intermediate', 'Distal'] as const).forEach((joint, j) => {
+        const target = new THREE.Quaternion().setFromAxisAngle(zAxis, flex[j] * flexSign);
+        // Hacia el pulgar (+Z): giro negativo sobre Y en la mano izquierda (+X), positivo en la derecha.
+        if (j === 0)
+          target.premultiply(new THREE.Quaternion().setFromAxisAngle(yAxis, spread * flexSign));
+        if (rig.getNormalizedBoneNode((side + finger + joint) as VRMHumanBoneName))
+          this.rigBoneQuat((side + finger + joint) as VRMHumanBoneName, target, 0.5);
+      });
+    });
   }
 
   /**
@@ -1066,12 +1205,9 @@ export class VrmAvatarViewer {
       neck.rotation.x = Math.sin(elapsed * 0.8) * 0.02;
     }
 
-    const rightArmRestQuat = new THREE.Quaternion().setFromEuler(
-      new THREE.Euler(0, 0, 1.32 + Math.sin(elapsed * 0.6) * 0.02)
-    );
-    const leftArmRestQuat = new THREE.Quaternion().setFromEuler(
-      new THREE.Euler(0, 0, -1.32 - Math.sin(elapsed * 0.6) * 0.02)
-    );
+    const sway = Math.sin(elapsed * 0.6) * 0.02;
+    const rightArmRestQuat = armRestQuat('right', sway);
+    const leftArmRestQuat = armRestQuat('left', sway);
     const identQuat = new THREE.Quaternion();
 
     this.rigBoneQuat(VRMHumanBoneName.Spine, identQuat, 0.2);
@@ -1096,6 +1232,12 @@ export class VrmAvatarViewer {
     if (!this.currentVrm) return;
     for (const name of Object.values(VRMHumanBoneName)) {
       this.currentVrm.humanoid.getNormalizedBoneNode(name)?.quaternion.identity();
+    }
+    // La identidad del rig normalizado es la pose en T: el reinicio parte con los brazos abajo.
+    for (const side of ['right', 'left'] as const) {
+      this.currentVrm.humanoid
+        .getNormalizedBoneNode((side + 'UpperArm') as VRMHumanBoneName)
+        ?.quaternion.copy(armRestQuat(side));
     }
     this.overrideBones = new Set();
     this.latestLandmarks = null;

@@ -420,12 +420,13 @@ test('una expresión aa enlazada no recibe doble apertura de mandíbula y mapea 
       eyeLookInRight: 0.8,
     });
   }
-  assert.ok(expressions.aa > 0.9);
+  // Boca abierta del todo y redondeada a medias: el embudo atenúa aa sin cerrarla.
+  assert.ok(Math.abs(expressions.aa - 0.8) < 1e-6);
   assert.ok(expressions.oh > 0.5);
   assert.ok(expressions.ou > 0.7);
   assert.ok(expressions.ee > 0.5);
   assert.ok(expressions.ih > 0.5);
-  assert.equal(expressions.angry, 0.8);
+  assert.ok(Math.abs(expressions.angry - 0.55 / 0.75) < 1e-6);
   assert.equal(expressions.sad, 0.4);
   assert.equal(expressions.surprised, 0.7);
   assert.ok(
@@ -545,4 +546,99 @@ test('palmas juntas sin HandLandmarker orientan muñecas hacia arriba sin cruzar
   for (let i = 0; i < 40; i++) v.applyDirectMirrorKinematics({ pose: p });
   assert.ok(bones.get('rightHand').quaternion.angleTo(new THREE.Quaternion()) > 0.1);
   assert.ok(bones.get('leftHand').quaternion.angleTo(new THREE.Quaternion()) > 0.1);
+});
+
+test('reiniciar el avatar deja los brazos en reposo, no en pose en T', () => {
+  const { v, bones } = rig();
+  v.resetPose();
+  assert.ok(
+    new THREE.Vector3(-1, 0, 0).applyQuaternion(bones.get('rightUpperArm').quaternion).y < -0.9
+  );
+  assert.ok(
+    new THREE.Vector3(1, 0, 0).applyQuaternion(bones.get('leftUpperArm').quaternion).y < -0.9
+  );
+});
+
+test('una muñeca de Pose dibujada sobre la otra mano no cruza el brazo sobre el pecho', () => {
+  const raised = (x) => hand(x).map((q) => ({ ...q, y: q.y - 0.35 }));
+  const frame = (ghost) => {
+    const p = pose();
+    p[15] = point(0.65, 0.45);
+    // Codo en horizontal: si el brazo sigue a Pose, se aleja claramente del reposo.
+    p[14] = point(0.15, 0.4);
+    p[16] = ghost ? { ...point(0.66, 0.46), visibility: 0.3 } : point(0.25, 0.45);
+    return { pose: p, leftHand: raised(0.65) };
+  };
+  const rest = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -1.32));
+  const run = (ghost, setup = () => {}) => {
+    const { v, bones } = rig();
+    setup(v);
+    for (let i = 0; i < 60; i++) v.applyDirectMirrorKinematics(frame(ghost));
+    return bones.get('leftUpperArm').quaternion.angleTo(rest);
+  };
+  assert.ok(run(true) < 0.05, 'muñeca fantasma con poca visibilidad: brazo en reposo');
+  assert.ok(run(false) > 0.3, 'muñeca real separada: el brazo la sigue');
+  const visibleGhost = (since) => (v) => {
+    v.latestCaptureTime = 1000;
+    v.lastHandAt = { leftHand: 1000, rightHand: since };
+  };
+  const ghostVisible = (since) => {
+    const { v, bones } = rig();
+    visibleGhost(since)(v);
+    const f = frame(true);
+    f.pose[16].visibility = 0.9;
+    for (let i = 0; i < 60; i++) v.applyDirectMirrorKinematics(f);
+    return bones.get('leftUpperArm').quaternion.angleTo(rest);
+  };
+  assert.ok(ghostVisible(500) < 0.05, 'sin mano propia hace 500 ms: fantasma aunque sea visible');
+  assert.ok(ghostVisible(900) > 0.3, 'mano propia hace 100 ms: manos juntas reales');
+});
+
+test('las falanges media y distal solo flexionan sobre su bisagra y sin hiperextenderse', () => {
+  const { v, bones } = rig();
+  const h = hand();
+  // Medio, anular y meñique curvados fijan el lado de la palma (+z) ...
+  for (const start of [9, 13, 17])
+    for (let k = 1; k < 4; k++) h[start + k] = { ...h[start + k], z: 0.02 * k };
+  // ... y el índice recibe ruido lateral y hacia el dorso en sus falanges media y distal.
+  h[7] = { ...h[7], x: h[7].x + 0.02, z: -0.004 };
+  h[8] = { ...h[8], x: h[8].x + 0.04, z: -0.008 };
+  for (let i = 0; i < 60; i++) v.applyFingerArticulations(h, 'left');
+  for (const joint of ['Intermediate', 'Distal']) {
+    const q = bones.get('leftIndex' + joint).quaternion;
+    const angle = 2 * Math.acos(Math.min(1, Math.abs(q.w)));
+    if (angle > 1e-4) {
+      const axisZ = Math.abs(q.z) / Math.sin(angle / 2);
+      assert.ok(axisZ > 0.99, `${joint}: solo gira sobre Z (eje ${axisZ})`);
+    }
+    assert.ok(angle <= 0.1 + 1e-6, `${joint}: hiperextensión limitada (${angle})`);
+  }
+});
+
+test('la boca y el ceño del usuario en reposo dejan neutral al avatar', () => {
+  const { v, expressions } = rig();
+  v.applyExpressions({
+    jawOpen: 0.08,
+    browDownLeft: 0.2,
+    browDownRight: 0.24,
+    mouthStretchLeft: 0.08,
+    mouthStretchRight: 0.06,
+    mouthUpperUpLeft: 0.05,
+    mouthUpperUpRight: 0.09,
+  });
+  for (const name of ['aa', 'ee', 'ih', 'angry']) assert.equal(expressions[name], 0, name);
+});
+
+test('una mano sola entre dos muñecas de Pose juntas conserva su lado anterior', () => {
+  const p = pose();
+  p[15] = point(0.5, 0.8);
+  p[16] = point(0.505, 0.8);
+  const video = { readyState: 2, videoWidth: 640, videoHeight: 480 };
+  const sinHistoria = detector([hand(0.5)], p).detect(video, 0).landmarks;
+  // Sin historia decide la etiqueta: 'Left' en la imagen es la mano derecha del cuerpo.
+  assert.ok(sinHistoria.rightHand && !sinHistoria.leftHand);
+  const v = detector([hand(0.5)], p);
+  v.previousHands = { left: point(0.52, 0.78) };
+  const { landmarks: r } = v.detect(video, 0);
+  assert.ok(r.leftHand && !r.rightHand, 'la continuidad temporal manda');
 });
