@@ -3,3 +3,4 @@ dist
 build
 coverage
 app/public/wasm
+app/public/data/guias-alta-fps-v1.json

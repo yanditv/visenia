@@ -349,3 +349,127 @@ test('la guía interpola un corte breve de mano y respeta los huecos largos', ()
   c.seekFrame(3);
   assert.equal(c.update(performance.now()).landmarks.rightHand, undefined);
 });
+
+const { descartarManosDudosas } = load('src/catalogo/catalogo-service.ts');
+const guiasAltaFps = require('../public/data/guias-alta-fps-v1.json');
+
+function manoPalma(largo, x = 0.5) {
+  return Array.from({ length: 21 }, (_, i) => ({ x, y: 0.5 - (i === 9 ? largo : 0), z: 0 }));
+}
+
+test('la reproducción quita una mano de un solo cuadro y los cuadros con la palma deformada', () => {
+  const n = 31;
+  const frames = Array.from({ length: n }, (_, i) => ({ timestamp_ms: i * 67 }));
+  const preview = frames.map(() => ({ leftHand: manoPalma(0.1), imageAspect: 1 }));
+  preview[1].rightHand = manoPalma(0.1, 0.2);
+  preview[1].rightHandWorld = manoPalma(0.05, 0.2);
+  preview[28].leftHand = manoPalma(0.05);
+  preview[12].rightHand = manoPalma(0.1, 0.2);
+  preview[13].rightHand = manoPalma(0.1, 0.2);
+  descartarManosDudosas(preview, frames, 0, n - 1);
+  assert.equal(preview[1].rightHand, undefined, 'mano espuria de 67 ms');
+  assert.equal(preview[1].rightHandWorld, undefined, 'con sus coordenadas métricas');
+  assert.equal(preview[28].leftHand, undefined, 'palma a la mitad de su mediana');
+  assert.ok(preview[12].rightHand && preview[13].rightHand, 'dos cuadros (134 ms) se conservan');
+  assert.equal(preview.filter((p) => p.leftHand).length, n - 1, 'el resto de la mano intacta');
+});
+
+test('la guía de alta frecuencia anima el avatar y la plantilla aporta los metadatos', async (t) => {
+  const nivel = { id: 'ref-hola', glosa: 'HOLA', unidad_tematica: 1, estado: 'experimental' };
+  const plantilla = {
+    mano_dominante: 'izquierda',
+    captura: { frames: references[0].frames, ancho: 640, alto: 480 },
+  };
+  const montar = async (guias) => {
+    t.mock.restoreAll();
+    t.mock.method(global, 'fetch', async (url) => {
+      if (url.endsWith('/catalogo')) return Response.json({ referencias: [nivel] });
+      if (url.endsWith('/referencias')) return Response.json([]);
+      if (url.endsWith('/guias-alta-fps-v1.json'))
+        return guias ? Response.json(guias) : new Response('', { status: 404 });
+      return Response.json(plantilla);
+    });
+    const service = new CatalogoPlayerService();
+    await service.loadCatalog();
+    service.selectSena('ref-hola');
+    await service.cargarGuia();
+    return service.getSelectedSena();
+  };
+  const conGuia = await montar(guiasAltaFps);
+  assert.equal(conGuia.frames.length, guiasAltaFps.guias['ref-hola'].frames.length);
+  assert.ok(conGuia.metadatos_grabacion.fps > 40);
+  assert.equal(conGuia.mano_dominante, 'izquierda');
+  const sinGuia = await montar(undefined);
+  assert.equal(sinGuia.frames.length, references[0].frames.length, 'sin archivo: plantilla');
+});
+
+test('las guías de alta frecuencia son capturas completas a 45 fps con mano métrica', () => {
+  assert.equal(guiasAltaFps.version, 'guias-alta-fps-v1');
+  for (const [id, guia] of Object.entries(guiasAltaFps.guias)) {
+    assert.ok(guia.fps >= 40, `${id}: fps ${guia.fps}`);
+    const { frame_inicio_sena: start, frame_fin_sena: end } = guia.segmentacion;
+    assert.ok(start >= 0 && end < guia.frames.length && start < end, `${id}: segmentación`);
+    const conMano = guia.frames.filter((f) => f.mano_izquierda || f.mano_derecha);
+    assert.ok(conMano.length > guia.frames.length / 2, `${id}: manos en la mayoría de cuadros`);
+    for (const f of conMano)
+      for (const lado of ['mano_izquierda', 'mano_derecha'])
+        if (f[lado]) {
+          assert.equal(f[lado].length, 21, `${id}: ${lado} completa`);
+          assert.equal(f[lado + '_world']?.length, 21, `${id}: ${lado}_world presente`);
+        }
+    assert.ok(
+      guia.frames.every((f) => !('rostro' in f)),
+      `${id}: sin malla facial (LOPDP)`
+    );
+  }
+});
+
+const { prolongarManosConPose } = load('src/catalogo/catalogo-service.ts');
+
+test('al subir el brazo la mano del borde acompaña a la muñeca de Pose hasta 250 ms', () => {
+  const frames = Array.from({ length: 20 }, (_, i) => ({ timestamp_ms: i * 22 }));
+  const pose = (y) => {
+    const p = [];
+    p[15] = { x: 0.6, y, z: 0, visibility: 0.2 };
+    return p;
+  };
+  // Mano visible desde el cuadro 12; antes solo la muñeca de Pose, que sube desde fuera del encuadre.
+  const preview = frames.map((_, i) => ({ pose: pose(1.1 - i * 0.04) }));
+  for (let i = 12; i < 20; i++) {
+    preview[i].leftHand = manoPalma(0.08, 0.62).map((q) => ({
+      ...q,
+      y: q.y - 0.5 + preview[i].pose[15].y,
+    }));
+    preview[i].leftHandWorld = manoPalma(0.05);
+  }
+  prolongarManosConPose(preview, frames, 0, 19);
+  for (let i = 1; i < 12; i++) {
+    assert.ok(preview[i].leftHand, `cuadro ${i} (${(12 - i) * 22} ms antes) con mano`);
+    assert.ok(Math.abs(preview[i].leftHand[0].y - preview[i].pose[15].y) < 1e-9, 'sigue a Pose');
+    assert.equal(preview[i].leftHandWorld, preview[12].leftHandWorld);
+  }
+  assert.equal(preview[0].leftHand, undefined, 'a 264 ms del borde ya no se arrastra');
+  assert.equal(preview[5].rightHand, undefined, 'la otra mano no aparece');
+});
+
+test('la transición del bucle mezcla la visibilidad en vez de apagar la muñeca', (t) => {
+  t.mock.method(performance, 'now', () => 0);
+  const c = new CatalogoPlayerService();
+  const pose = (visibility) => [{ x: 0.5, y: 0.5, z: 0, visibility }];
+  c.selectedSena = {
+    id: 'ref-x',
+    glosa: 'X',
+    mano_dominante: 'derecha',
+    metadatos_grabacion: { fps: 10 },
+    segmentacion: { frame_inicio_sena: 0, frame_fin_sena: 20 },
+    frames: Array.from({ length: 21 }, (_, i) => ({
+      frame_idx: i,
+      timestamp_ms: i * 100,
+      pose: pose(i === 0 ? 0.1 : 0.95),
+    })),
+  };
+  c.play();
+  // A mitad de la transición final (200 ms antes de reiniciar), la muñeca sigue visible.
+  const { landmarks } = c.update(2100 - 100);
+  assert.ok(landmarks.pose[0].visibility > 0.5, `visibilidad ${landmarks.pose[0].visibility}`);
+});

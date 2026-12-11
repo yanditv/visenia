@@ -25,6 +25,38 @@ export const LOOP_BLEND_MS = 200;
 const LOOP_BLEND_MAX_FRACTION = 0.15;
 /** Un hueco de detección de mano de hasta este tiempo se puentea solo en la reproducción. */
 const HAND_BRIDGE_MAX_MS = 300;
+/** Una mano detectada durante menos de este tiempo seguido es espuria y no se anima. */
+const SPURIOUS_HAND_MS = 100;
+/** Tiempo máximo que la mano del borde de un tramo acompaña a la muñeca de Pose (reproducción). */
+const HAND_CARRY_MS = 250;
+/** Una palma fuera de este rango respecto de su mediana es un cuadro mal detectado. */
+const PALM_OUTLIER_RANGE = [0.6, 1.6] as const;
+/**
+ * Capturas a mayor frecuencia (45 fps, con `mano_*_world`) solo para animar el avatar guía. La
+ * evaluación sigue usando la plantilla publicada del backend (`practica-lsec.ts`).
+ */
+const GUIAS_ALTA_FPS_URL = '/data/guias-alta-fps-v1.json';
+
+interface GuiaAltaFps {
+  ancho: number;
+  alto: number;
+  segmentacion: { frame_inicio_sena: number; frame_fin_sena: number };
+  frames: FrameCapturaSchema[];
+}
+
+function esGuiaAltaFps(value: unknown): value is GuiaAltaFps {
+  const guia = value as GuiaAltaFps | undefined;
+  return (
+    !!guia &&
+    Number(guia.ancho) > 0 &&
+    Number(guia.alto) > 0 &&
+    Array.isArray(guia.frames) &&
+    guia.frames.length > 1 &&
+    guia.frames.every((frame) => Number.isFinite(frame?.timestamp_ms)) &&
+    Number.isInteger(guia.segmentacion?.frame_inicio_sena) &&
+    Number.isInteger(guia.segmentacion?.frame_fin_sena)
+  );
+}
 
 const POINT_KEYS = [
   'pose',
@@ -46,13 +78,22 @@ type Guia = Pick<
   parametros_fonologicos?: ReferenciaSenaData['parametros_fonologicos'];
 };
 
-function interpolatePoints(a: LandmarkPoint[], b: LandmarkPoint[], t: number): LandmarkPoint[] {
-  return a.map((p, i) => ({
-    x: p.x + (b[i].x - p.x) * t,
-    y: p.y + (b[i].y - p.y) * t,
-    z: (p.z ?? 0) + ((b[i].z ?? 0) - (p.z ?? 0)) * t,
-    visibility: Math.min(p.visibility ?? 1, b[i].visibility ?? 1),
-  }));
+function interpolatePoints(
+  a: LandmarkPoint[],
+  b: LandmarkPoint[],
+  t: number,
+  mezclarVisibilidad = false
+): LandmarkPoint[] {
+  return a.map((p, i) => {
+    const va = p.visibility ?? 1,
+      vb = b[i].visibility ?? 1;
+    return {
+      x: p.x + (b[i].x - p.x) * t,
+      y: p.y + (b[i].y - p.y) * t,
+      z: (p.z ?? 0) + ((b[i].z ?? 0) - (p.z ?? 0)) * t,
+      visibility: mezclarVisibilidad ? va + (vb - va) * t : Math.min(va, vb),
+    };
+  });
 }
 
 /**
@@ -103,7 +144,9 @@ function blendLandmarks(
   for (const key of POINT_KEYS) {
     const a = target[key];
     const b = toward[key];
-    if (a && b && a.length === b.length) result[key] = interpolatePoints(a, b, weight);
+    // La visibilidad también se mezcla: con el mínimo, una muñeca poco visible en el primer cuadro
+    // apagaba la del final durante toda la transición y el brazo perdía su profundidad.
+    if (a && b && a.length === b.length) result[key] = interpolatePoints(a, b, weight, true);
   }
   if (target.blendshapes && toward.blendshapes) {
     result.blendshapes = { ...target.blendshapes };
@@ -113,6 +156,115 @@ function blendLandmarks(
     }
   }
   return result;
+}
+
+/**
+ * Limpia la reproducción (nunca la referencia): quita las manos que aparecen en uno o dos cuadros
+ * sueltos, que hacían parpadear el otro brazo en cada vuelta, y los cuadros cuya palma mide muy
+ * distinto de su mediana, que encogían o estiraban la mano de golpe. El puenteo posterior rellena
+ * esos huecos cortos interpolando entre cuadros válidos.
+ */
+export function descartarManosDudosas(
+  preview: HolisticFrameLandmarks[],
+  frames: Pick<FrameCapturaSchema, 'timestamp_ms'>[],
+  start: number,
+  end: number
+): void {
+  for (const [side, world] of [
+    ['rightHand', 'rightHandWorld'],
+    ['leftHand', 'leftHandWorld'],
+  ] as const) {
+    const borrar = (i: number) => {
+      delete preview[i][side];
+      delete preview[i][world];
+    };
+    const palma = (i: number) => {
+      const hand = preview[i][side];
+      if (hand?.length !== 21) return undefined;
+      const aspect = preview[i].imageAspect ?? 1;
+      return Math.hypot((hand[9].x - hand[0].x) * aspect, hand[9].y - hand[0].y);
+    };
+    const medidas: number[] = [];
+    for (let i = start; i <= end; i++) {
+      const medida = palma(i);
+      if (medida !== undefined && medida > 0) medidas.push(medida);
+    }
+    medidas.sort((a, b) => a - b);
+    const mediana = medidas[Math.floor(medidas.length / 2)];
+    if (mediana && medidas.length >= 5) {
+      for (let i = start; i <= end; i++) {
+        const medida = palma(i);
+        if (
+          medida !== undefined &&
+          (medida < mediana * PALM_OUTLIER_RANGE[0] || medida > mediana * PALM_OUTLIER_RANGE[1])
+        )
+          borrar(i);
+      }
+    }
+    const cuadrosPorMs =
+      (end - start) / Math.max(1, frames[end].timestamp_ms - frames[start].timestamp_ms);
+    for (let i = start; i <= end;) {
+      if (preview[i][side]?.length !== 21) {
+        i++;
+        continue;
+      }
+      let fin = i;
+      while (fin + 1 <= end && preview[fin + 1][side]?.length === 21) fin++;
+      // Cada cuadro cuenta por su intervalo: un cuadro suelto a 15 fps dura 67 ms.
+      const duracion = cuadrosPorMs > 0 ? (fin - i + 1) / cuadrosPorMs : Infinity;
+      if (duracion < SPURIOUS_HAND_MS) for (let j = i; j <= fin; j++) borrar(j);
+      i = fin + 1;
+    }
+  }
+}
+
+/**
+ * Al subir o bajar el brazo, el detector de manos suele perder la mano antes que Pose su muñeca
+ * (con baja visibilidad, pero bien situada). Sin mano, el solver cambiaba de golpe de destino y de
+ * orientación de palma: la mano saltaba hasta 19 cm y la palma giraba 90° en un cuadro. En la
+ * reproducción, la mano del borde de cada tramo acompaña el desplazamiento de la muñeca de Pose
+ * hasta HAND_CARRY_MS, aunque la muñeca salga un poco del encuadre: cortar antes dejaba un cambio de
+ * modo a media subida (con límite de encuadre la palma seguía girando 74° en un cuadro).
+ */
+export function prolongarManosConPose(
+  preview: HolisticFrameLandmarks[],
+  frames: Pick<FrameCapturaSchema, 'timestamp_ms'>[],
+  start: number,
+  end: number
+): void {
+  for (const [side, world, wristIndex] of [
+    ['rightHand', 'rightHandWorld', 16],
+    ['leftHand', 'leftHandWorld', 15],
+  ] as const) {
+    const tiene = (i: number) => preview[i][side]?.length === 21;
+    const muneca = (i: number) => preview[i].pose?.[wristIndex];
+    const arrastrar = (origen: number, paso: 1 | -1) => {
+      const desde = muneca(origen);
+      if (!desde) return;
+      const mano = preview[origen][side]!;
+      const manoWorld = preview[origen][world];
+      for (let i = origen + paso; i >= start && i <= end && !tiene(i); i += paso) {
+        const hasta = muneca(i);
+        if (
+          !hasta ||
+          Math.abs(frames[i].timestamp_ms - frames[origen].timestamp_ms) > HAND_CARRY_MS
+        )
+          break;
+        const dx = hasta.x - desde.x,
+          dy = hasta.y - desde.y;
+        preview[i][side] = mano.map((p) => ({ ...p, x: p.x + dx, y: p.y + dy }));
+        if (manoWorld) preview[i][world] = manoWorld;
+      }
+    };
+    // Bordes reales del tramo, calculados antes de rellenar para no encadenar arrastres.
+    const bordes: Array<[number, 1 | -1]> = [];
+    for (let i = start; i <= end; i++) {
+      if (!tiene(i)) continue;
+      if (i > start && !tiene(i - 1)) bordes.push([i, -1]);
+      if (i < end && !tiene(i + 1)) bordes.push([i, 1]);
+    }
+    for (const [origen, paso] of bordes) arrastrar(origen, paso);
+  }
 }
 
 async function leerCatalogo(response: Response): Promise<ReferenciaSenaData[]> {
@@ -140,6 +292,21 @@ export class CatalogoPlayerService {
     landmarks: HolisticFrameLandmarks;
   };
   private isLoaded: boolean = false;
+  private guiasAltaFps?: Promise<Record<string, unknown>>;
+
+  /** Guía de alta frecuencia para `id`, o `undefined` si no existe o no se pudo leer. */
+  private async guiaAltaFps(id: string): Promise<GuiaAltaFps | undefined> {
+    this.guiasAltaFps ??= fetch(GUIAS_ALTA_FPS_URL, { signal: AbortSignal.timeout(10000) })
+      .then((response) => (response.ok ? response.json() : undefined))
+      .then((doc) => (doc && typeof doc.guias === 'object' && doc.guias) || {})
+      .catch(() => {
+        // Sin el archivo se usa la plantilla; un fallo de red se reintenta en la próxima guía.
+        this.guiasAltaFps = undefined;
+        return {};
+      });
+    const guia = (await this.guiasAltaFps)[id];
+    return esGuiaAltaFps(guia) ? guia : undefined;
+  }
 
   private async publishedCatalog(): Promise<ReferenciaSenaData[]> {
     const url = '/api/v1/lsec/referencias';
@@ -280,9 +447,13 @@ export class CatalogoPlayerService {
   public async cargarGuia() {
     const nivel = this.nivel;
     if (!nivel || 'frames' in nivel || this.selectedSena) return;
-    const plantilla = await this.api.plantilla(nivel.id, AbortSignal.timeout(10000));
+    const [plantilla, altaFps] = await Promise.all([
+      this.api.plantilla(nivel.id, AbortSignal.timeout(10000)),
+      this.guiaAltaFps(nivel.id),
+    ]);
     if (this.nivel !== nivel) return;
-    const { frames, segmentacion, ancho, alto } = plantilla.captura;
+    // La animación prefiere la captura de alta frecuencia; los metadatos siguen la plantilla.
+    const { frames, segmentacion, ancho, alto } = altaFps ?? plantilla.captura;
     const last = frames.length - 1;
     this.selectedSena = {
       id: nivel.id,
@@ -488,6 +659,7 @@ export class CatalogoPlayerService {
     if (cached) return cached;
     const preview = guide.frames.map((f) => this.mapFrameToLandmarks(f));
     const [start, end] = this.getSegmentBounds(guide);
+    descartarManosDudosas(preview, guide.frames, start, end);
     // Interpolate brief internal tracking gaps for playback only. Never extend beyond evidence.
     for (const side of HAND_KEYS) {
       let last = -1;
@@ -510,6 +682,7 @@ export class CatalogoPlayerService {
         last = i;
       }
     }
+    prolongarManosConPose(preview, guide.frames, start, end);
     this.previews.set(guide, preview);
     return preview;
   }
