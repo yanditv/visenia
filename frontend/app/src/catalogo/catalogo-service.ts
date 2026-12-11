@@ -154,6 +154,17 @@ function blendLandmarks(
     // apagaba la del final durante toda la transición y el brazo perdía su profundidad.
     if (a && b && a.length === b.length) result[key] = interpolatePoints(a, b, weight, true);
   }
+  if (target.vrmPoseOverride && toward.vrmPoseOverride) {
+    result.vrmPoseOverride = { ...target.vrmPoseOverride };
+    for (const [name, q] of Object.entries(toward.vrmPoseOverride)) {
+      const desde = result.vrmPoseOverride[name];
+      if (desde)
+        result.vrmPoseOverride[name] = new Quaternion(...desde)
+          .normalize()
+          .slerp(new Quaternion(...q).normalize(), weight)
+          .toArray() as [number, number, number, number];
+    }
+  }
   if (target.blendshapes && toward.blendshapes) {
     result.blendshapes = { ...target.blendshapes };
     for (const [name, value] of Object.entries(toward.blendshapes)) {

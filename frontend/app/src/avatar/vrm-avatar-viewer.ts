@@ -40,6 +40,9 @@ const FINGER_FLEX_LIMITS: readonly (readonly [number, number])[] = [
 ];
 /** Flexión (rad) de las falanges media y distal que se toma como ruido de una mano recta. */
 const FINGER_FLEX_DEADZONE = 0.12;
+/** Huesos de dedo que el solver siempre anima (mano detectada o relajación). */
+const FALANGE_SOLVER =
+  /(?:Thumb|Index|Middle|Ring|Little)(?:Metacarpal|Proximal|Intermediate|Distal)$/;
 /** Apertura lateral máxima (rad) de la falange proximal respecto de su metacarpiano. */
 const FINGER_SPREAD_LIMIT = 0.3;
 /** Duración (s) de la entrada de la guía desde el reposo: sin ella el primer cuadro era un salto. */
@@ -471,9 +474,10 @@ export class VrmAvatarViewer {
   private applyDirectMirrorKinematics(landmarks: HolisticFrameLandmarks): void {
     if (!this.currentVrm) return;
     const overrides = landmarks.vrmPoseOverride ?? {};
-    // Release corrections when a later frame no longer includes that bone.
+    // Release corrections when a later frame no longer includes that bone. Las falanges las
+    // sigue moviendo el solver (mano o relajación), así que vuelven de forma gradual, sin salto.
     for (const name of this.overrideBones ?? []) {
-      if (!(name in overrides))
+      if (!(name in overrides) && !FALANGE_SOLVER.test(name))
         this.currentVrm.humanoid
           .getNormalizedBoneNode(name as VRMHumanBoneName)
           ?.quaternion.identity();

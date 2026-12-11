@@ -102,3 +102,31 @@ test('el bucle de demostración converge al primer cuadro antes de reiniciar', (
   assert.ok(Math.abs(medio - (0.2 + (500 * 45) / 1000 / 100)) < 0.01);
   assert.ok(LOOP_BLEND_MS >= 150 && LOOP_BLEND_MS <= 250);
 });
+
+test('el cierre del bucle también lleva los dedos horneados hacia el primer cuadro', (t) => {
+  const svc = new CatalogoPlayerService();
+  const q0 = [0, 0, 0, 1];
+  const q1 = [0, 0, 0.7071, 0.7071];
+  const frames = Array.from({ length: 30 }, (_, i) => ({
+    frame_idx: i,
+    timestamp_ms: i * 33,
+    pose: [point(0.5, 0.5)],
+    vrm_pose_override: { rightIndexProximal: i === 0 ? q0 : q1 },
+  }));
+  const sena = {
+    id: 'x',
+    glosa: 'X',
+    frames,
+    segmentacion: { frame_inicio_sena: 0, frame_fin_sena: 29 },
+    metadatos_grabacion: { fps: 30 },
+  };
+  svc.catalogo = [sena];
+  let ahora = 0;
+  t.mock.method(performance, 'now', () => ahora);
+  svc.selectSena('x');
+  svc.play();
+  ahora = 33 * 29 + 20; // dentro de la ventana de cierre
+  const { landmarks } = svc.update(ahora);
+  const q = landmarks.vrmPoseOverride.rightIndexProximal;
+  assert.ok(q[3] > 0.7072 && q[3] < 0.9999, `mezcla hacia el primer cuadro: ${q}`);
+});

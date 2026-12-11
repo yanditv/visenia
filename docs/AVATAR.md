@@ -34,3 +34,11 @@ Los modelos pesan unos 80 MB en total. El service worker precarga solo el predet
 - **Catmull-Rom** entre cuadros de pose, manos, `*_world` y rostro.
 - **Puenteo de microcortes:** un hueco de detección de mano de hasta 300 ms se interpola solo en la reproducción, para manos y `mano_*_world`. Nunca se extiende más allá de la evidencia.
 - **Cierre del bucle:** en los últimos 200 ms (como máximo 15 % del segmento) la pose converge al primer cuadro, así que al reiniciar no hay salto.
+
+## Guías v2 (`/data/guias-v2/<id>.json`)
+
+Tienen prioridad sobre `guias-alta-fps-v1.json` y sobre la plantilla, y solo animan el avatar: la evaluación sigue usando la plantilla publicada.
+
+1. `backend/scripts/extraer_guias_avatar.py --videos <carpeta local> [--descargar]` extrae los puntos a la frecuencia nativa del video (15 fps, 360–480p: es lo máximo que publica CONADIS), con `mano_*_world`. Luego reasigna cada mano por la muñeca de Pose, descarta palmas atípicas (en la imagen y en 3D a la vez) y manos de un solo cuadro, rellena huecos de hasta 400 ms con evidencia a ambos lados y suaviza en ambos sentidos con Savitzky-Golay, más fuerte en pausas y leve en trazos. Los videos se leen de una carpeta ignorada por git y nunca se publican.
+2. `node scripts/hornear-dedos.cjs` ejecuta el solver sin pantalla y guarda en `vrm_pose_override` la flexión de índice a meñique, suavizada como rotación sin desfase. Esas falanges no dependen de las proporciones del modelo, así que valen para los seis avatares. Muñeca, brazos y pulgar siguen en el solver en vivo. Al perder la mano, los dedos vuelven con el solver sin salto, y el cierre del bucle también los mezcla.
+3. `backend/scripts/verificar_fichas_conadis.py` contrasta cada guía con su ficha del diccionario (`docs/lsec/fichas-conadis-lote1.json`).

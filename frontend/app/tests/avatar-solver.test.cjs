@@ -642,3 +642,16 @@ test('una mano sola entre dos muñecas de Pose juntas conserva su lado anterior'
   const { landmarks: r } = v.detect(video, 0);
   assert.ok(r.leftHand && !r.rightHand, 'la continuidad temporal manda');
 });
+
+test('al perder la mano, los dedos horneados vuelven con el solver sin saltar a la mano abierta', () => {
+  const { v, bones } = rig();
+  const flexion = [0, 0, 0.6, 0.8];
+  v.applyDirectMirrorKinematics({ pose: pose(), vrmPoseOverride: { rightIndexProximal: flexion } });
+  const hueso = bones.get('rightIndexProximal');
+  assert.ok(hueso.quaternion.angleTo(new THREE.Quaternion(...flexion)) < 1e-6);
+  v.applyDirectMirrorKinematics({ pose: pose() });
+  const angulo = hueso.quaternion.angleTo(new THREE.Quaternion());
+  assert.ok(angulo > 0.5, `sin salto a la identidad: ${angulo}`);
+  for (let i = 0; i < 90; i++) v.applyDirectMirrorKinematics({ pose: pose() });
+  assert.ok(hueso.quaternion.angleTo(new THREE.Quaternion()) < 0.01, 'se relaja con el tiempo');
+});
