@@ -915,7 +915,7 @@ function seleccionarGuia(id: string) {
   const referencia = catalogoService.getCatalog().find((nivel) => nivel.id === id);
   if (!referencia || activeUnit === null) return;
   cancelarPractica();
-  avatarViewer?.resetPose();
+  avatarViewer?.resetPose(true);
   if (actividadActual === 'reto') avatarViewer?.start();
   if (actividadActual === 'reto' && activeUnit !== referencia.unidad_tematica) {
     activeUnit = referencia.unidad_tematica;
@@ -1028,7 +1028,7 @@ function cambiarFase(nueva: Fase) {
         : '';
   if (fase === 'cuenta' || fase === 'espejo') catalogoService.pause();
   if (guia && actividadActual !== 'libre' && catalogoService.getSelectedSena()) reproducirGuia();
-  avatarViewer?.resetPose();
+  avatarViewer?.resetPose(true);
   actualizarControles();
 }
 

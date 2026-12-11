@@ -42,6 +42,16 @@ const FINGER_FLEX_LIMITS: readonly (readonly [number, number])[] = [
 const FINGER_FLEX_DEADZONE = 0.12;
 /** Apertura lateral máxima (rad) de la falange proximal respecto de su metacarpiano. */
 const FINGER_SPREAD_LIMIT = 0.3;
+/** Duración (s) de la entrada de la guía desde el reposo: sin ella el primer cuadro era un salto. */
+export const ENTRADA_GUIA_S = 0.35;
+/** Tiempo extra (s) que una guía en pausa sigue dibujando tras la entrada, hasta asentarse. */
+const ASENTAR_S = 0.6;
+/** Respiración en el pecho alto: frecuencia (Hz) y amplitud (rad), por debajo de un gesto. */
+const RESPIRACION_HZ = 0.25;
+const RESPIRACION_RAD = 0.012;
+/** Parpadeo propio (s) cuando ninguna fuente lo da: duración y pausa mínima y máxima. */
+const PARPADEO_S = 0.15;
+const PARPADEO_PAUSA_S = [2, 6] as const;
 
 function armRestQuat(side: 'left' | 'right', sway = 0): THREE.Quaternion {
   const angle = ARM_REST_ANGLE + sway;
@@ -89,6 +99,13 @@ export class VrmAvatarViewer {
 
   private overrideBones = new Set<string>();
   private frameScale = 1;
+  /** 0..1: peso de la entrada de la guía desde el reposo (1 = pose completa). */
+  private rampa = 1;
+  private entradaPendiente = false;
+  private entradaInicio: number | null = null;
+  private proximoParpadeo: number | undefined;
+  /** Fuente de azar del parpadeo; las pruebas la sustituyen para ser deterministas. */
+  public aleatorio: () => number = Math.random;
 
   // Estado dinámico de landmarks recibidos
   private latestLandmarks: HolisticFrameLandmarks | null = null;
@@ -371,12 +388,18 @@ export class VrmAvatarViewer {
           !!this.latestLandmarks.vrmPoseOverride ||
           !!this.latestLandmarks.blendshapes);
 
+      this.actualizarRampa(!!hasLiveInput, elapsed);
       if (hasLiveInput && this.latestLandmarks) {
         this.applyDirectMirrorKinematics(this.kinematicInput(this.latestLandmarks));
+        // La guía sin parpadeo propio (o con rostro sin blendshapes) parpadea a ritmo natural.
+        const bs = this.latestLandmarks.blendshapes;
+        if (!this.mirrored && !(bs && ('eyeBlinkLeft' in bs || 'eyeBlinkRight' in bs)))
+          this.aplicarParpadeo(elapsed);
       } else {
         // Pose de descanso neutral cuando no hay detección
         this.applyRestingPose(elapsed);
       }
+      this.aplicarRespiracion(elapsed);
 
       // Actualizar cinemática interna del VRM (expresiones, springs de pelo/ropa)
       this.currentVrm.update(delta);
@@ -384,7 +407,56 @@ export class VrmAvatarViewer {
     }
 
     this.renderer.render(this.scene, this.camera);
-    this.renderPending = false;
+    // Una guía en pausa que aún está entrando sigue dibujando hasta asentarse en su pose.
+    this.renderPending =
+      this.rampa < 1 ||
+      (!this.mirrored &&
+        this.entradaInicio != null &&
+        elapsed - this.entradaInicio < ENTRADA_GUIA_S + ASENTAR_S);
+  }
+
+  /**
+   * La guía entra desde el reposo con una rampa suave tras cada reinicio; el reflejo en vivo no
+   * se retrasa. Mientras dura, la rampa escala el avance de cada hueso hacia su destino.
+   */
+  private actualizarRampa(conEntrada: boolean, elapsed: number): void {
+    // Sin entrada (reposo) la rampa no aplica, pero la entrada pendiente se conserva.
+    if (!conEntrada || this.mirrored) {
+      this.rampa = 1;
+      if (conEntrada) this.entradaPendiente = false;
+      return;
+    }
+    if (this.entradaPendiente) {
+      this.entradaInicio = elapsed;
+      this.entradaPendiente = false;
+    }
+    const t = this.entradaInicio == null ? 1 : (elapsed - this.entradaInicio) / ENTRADA_GUIA_S;
+    this.rampa = t >= 1 ? 1 : THREE.MathUtils.smoothstep(t, 0, 1);
+  }
+
+  /** Respiración en `upperChest`, hueso que el solver no mueve: no compite con el torso medido. */
+  private aplicarRespiracion(elapsed: number): void {
+    const pecho = this.currentVrm?.humanoid.getNormalizedBoneNode(VRMHumanBoneName.UpperChest);
+    if (!pecho) return;
+    pecho.rotation.set(Math.sin(elapsed * Math.PI * 2 * RESPIRACION_HZ) * RESPIRACION_RAD, 0, 0);
+  }
+
+  /** Parpadeo de 150 ms cada 2–6 s, solo cuando ninguna fuente aporta el suyo. */
+  private aplicarParpadeo(elapsed: number): void {
+    const manager = this.currentVrm?.expressionManager;
+    if (!manager) return;
+    const pausa = () =>
+      PARPADEO_PAUSA_S[0] +
+      (PARPADEO_PAUSA_S[1] - PARPADEO_PAUSA_S[0]) * (this.aleatorio ?? Math.random)();
+    this.proximoParpadeo ??= elapsed + pausa();
+    let t = elapsed - this.proximoParpadeo;
+    if (t >= PARPADEO_S) {
+      this.proximoParpadeo = elapsed + pausa();
+      t = -1;
+    }
+    const cierre = t >= 0 ? 1 - Math.abs((2 * t) / PARPADEO_S - 1) : 0;
+    manager.setValue('blinkLeft', cierre);
+    manager.setValue('blinkRight', cierre);
   }
 
   /**
@@ -721,10 +793,12 @@ export class VrmAvatarViewer {
     for (const [name, values] of Object.entries(overrides)) {
       if (values.length !== 4 || !values.every(Number.isFinite)) continue;
       const q = new THREE.Quaternion(...values);
-      if (q.lengthSq() > 1e-10)
-        this.currentVrm.humanoid
-          .getNormalizedBoneNode(name as VRMHumanBoneName)
-          ?.quaternion.copy(q.normalize());
+      const node = this.currentVrm.humanoid.getNormalizedBoneNode(name as VRMHumanBoneName);
+      if (!node || q.lengthSq() <= 1e-10) continue;
+      q.normalize();
+      // Durante la entrada, la corrección también llega desde la pose actual, no de golpe.
+      if ((this.rampa ?? 1) < 1) node.quaternion.slerp(q, this.rampa);
+      else node.quaternion.copy(q);
     }
   }
 
@@ -1189,7 +1263,8 @@ export class VrmAvatarViewer {
     if (!this.currentVrm) return;
     const node = this.currentVrm.humanoid.getNormalizedBoneNode(boneName);
     if (!node) return;
-    node.quaternion.slerp(targetQuat, 1 - Math.pow(1 - lerpAmount, this.frameScale ?? 1));
+    const step = 1 - Math.pow(1 - lerpAmount, this.frameScale ?? 1);
+    node.quaternion.slerp(targetQuat, step * (this.rampa ?? 1));
   }
 
   /**
@@ -1198,11 +1273,9 @@ export class VrmAvatarViewer {
   private applyRestingPose(elapsed: number): void {
     if (!this.currentVrm) return;
 
+    // Las correcciones de la referencia vuelven al reposo con el resto del cuerpo, sin salto.
     for (const name of this.overrideBones ?? [])
-      this.currentVrm.humanoid
-        .getNormalizedBoneNode(name as VRMHumanBoneName)
-        ?.quaternion.identity();
-    this.overrideBones = new Set();
+      this.rigBoneQuat(name as VRMHumanBoneName, new THREE.Quaternion(), 0.2);
     const neck = this.currentVrm.humanoid.getNormalizedBoneNode(VRMHumanBoneName.Neck);
     if (neck) {
       neck.rotation.x = Math.sin(elapsed * 0.8) * 0.02;
@@ -1229,10 +1302,26 @@ export class VrmAvatarViewer {
     this.relaxFingers('right');
     this.relaxFingers('left');
     this.applyExpressions();
+    this.aplicarParpadeo(elapsed);
   }
 
-  public resetPose(): void {
+  /**
+   * Vuelve al reposo. Con `suave`, el avatar regresa desde la pose actual (cambio de fase o de
+   * seña); sin él, la pose se fija al instante (carga de modelo, salida de la práctica). En ambos
+   * casos la próxima guía entra con la rampa de `ENTRADA_GUIA_S`.
+   */
+  public resetPose(suave = false): void {
     if (!this.currentVrm) return;
+    this.entradaPendiente = true;
+    this.rampa = 1;
+    if (suave) {
+      this.latestLandmarks = null;
+      this.lastHandAt = { leftHand: -Infinity, rightHand: -Infinity };
+      // El reposo se anima de forma continua hasta que llegue la siguiente guía.
+      this.mirrored = true;
+      this.renderPending = true;
+      return;
+    }
     for (const name of Object.values(VRMHumanBoneName)) {
       this.currentVrm.humanoid.getNormalizedBoneNode(name)?.quaternion.identity();
     }
