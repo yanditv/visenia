@@ -1,0 +1,12 @@
+@import 'tailwindcss' source(none);
+@import './tokens.css';
+@import './components.css';
+@import './inicio.css';
+@import './tematicas.css';
+@import './practica.css';
+@import './anotador.css';
+@import './quiosco.css';
+
+@source '../../index.html';
+@source '../../views';
+@source '../';

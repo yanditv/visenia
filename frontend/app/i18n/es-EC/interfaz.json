@@ -1,7 +1,7 @@
 {
   "probar_sena": "Probar seña",
   "0": "0",
-  "espejo_y_catalogo_de_practica_de": "Espejo y Catálogo de Práctica de Lengua de Señas - Viseña (Sprint 1)",
+  "espejo_y_catalogo_de_practica_de": "Aprende Lengua de Señas Ecuatoriana con un avatar guía, práctica con cámara y seguimiento de tu progreso.",
   "visena_aprende_lengua_de_senas_ecuatoriana": "Viseña · Aprende Lengua de Señas Ecuatoriana",
   "visena": "Viseña",
   "lengua_de_senas_ecuatoriana": "Lengua de Señas Ecuatoriana",
@@ -132,11 +132,11 @@
   "manos_21_pts": "Manos (21 pts)",
   "rostro": "Rostro",
   "visena_lengua_de_senas_ecuatoriana_universidad": "Viseña · Lengua de Señas Ecuatoriana · Universidad Católica de Cuenca · Fondo INVENTA",
-  "mapa_volver": "← Temáticas",
+  "mapa_volver": "Temáticas",
   "mapa_cabecera": "Tu camino de aprendizaje",
   "mapa_camino": "Niveles de la temática",
-  "mapa_comenzar": "Comenzar nivel →",
+  "mapa_comenzar": "Comenzar nivel",
   "mapa_ayuda": "Elige un nivel disponible. El resto se habilitará al incorporar las referencias.",
-  "volver_al_mapa": "← Volver al mapa",
+  "volver_al_mapa": "Volver al mapa",
   "cerrar_nivel": "Cerrar nivel"
 }

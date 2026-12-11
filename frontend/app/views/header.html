@@ -1,0 +1,78 @@
+<header class="site-header">
+  <div class="site-inner">
+    <button type="button" id="nav-home" class="brand-link" aria-label="Viseña, inicio">
+      <img src="/brand/logos/visena-horizontal-inverso-sin-descriptor.svg" alt="" />
+    </button>
+    <nav class="main-nav" id="visit-nav" aria-label="Navegación principal" hidden>
+      <button type="button" id="nav-themes" class="nav-link">
+        <span data-lucide="layout-grid"></span> Temáticas
+      </button>
+      <button type="button" id="nav-progress" class="nav-link">
+        <span data-lucide="target"></span> Avance
+        <span id="visit-points" class="visit-points">0 puntos</span>
+      </button>
+    </nav>
+    <div class="header-actions">
+      <details class="advanced-tools" name="header-menu" id="authoring-tools" hidden>
+        <summary id="tools-trigger">
+          <span data-lucide="sliders-horizontal"></span>
+          {{herramientas}}
+          <span data-lucide="chevron-down" class="disclosure-chevron"></span>
+        </summary>
+        <div class="tool-fields">
+          <nav class="nav-tabs" aria-label="{{herramientas_de_practica}}">
+            <button id="tab-practica" class="tab-btn active">{{espacio_de_practica}}</button>
+            <button
+              id="tab-anotador"
+              class="tab-btn"
+              aria-controls="anotador-drawer"
+              aria-expanded="false"
+            >
+              {{anotar_referencias}}
+            </button>
+          </nav>
+          <div class="hud-stats">
+            <span id="fps-display">{{fps}}</span><span id="preferred-hand-display"></span>
+          </div>
+        </div>
+      </details>
+
+      <details class="settings" name="header-menu" id="settings-menu">
+        <summary id="settings-trigger">
+          <span data-lucide="settings-2"></span>
+          {{ajustes}}
+          <span data-lucide="chevron-down" class="disclosure-chevron"></span>
+        </summary>
+        <div class="settings-fields">
+          <label class="setting-field" for="text-size">
+            <span>{{tamano_de_texto}}</span>
+            <select id="text-size">
+              <option value="18">{{normal}}</option>
+              <option value="21">{{grande}}</option>
+              <option value="24">{{muy_grande}}</option>
+            </select>
+          </label>
+          <label class="check-control" for="high-contrast">
+            <span>{{alto_contraste}}</span>
+            <input id="high-contrast" class="touch-checkbox" type="checkbox" />
+          </label>
+          <label class="setting-field" for="preferred-hand">
+            <span>{{mano_dominante}}</span>
+            <select id="preferred-hand">
+              <option value="derecha">{{derecha}}</option>
+              <option value="izquierda">{{izquierda}}</option>
+              <option value="ambas">{{ambas}}</option>
+            </select>
+          </label>
+          <button type="button" class="btn btn-secondary" id="toggle-fullscreen" hidden>
+            Pantalla completa
+          </button>
+          <p class="metric-note" id="settings-status" role="status"></p>
+        </div>
+      </details>
+      <button type="button" class="nav-link finish-link" id="nav-finish" hidden>
+        <span data-lucide="log-out"></span> Finalizar visita
+      </button>
+    </div>
+  </div>
+</header>

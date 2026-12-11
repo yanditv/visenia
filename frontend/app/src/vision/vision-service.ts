@@ -38,8 +38,70 @@ export class VisionService {
   private previousHands: { left?: LandmarkPoint; right?: LandmarkPoint } = {};
   private initialization: Promise<void> | null = null;
   private isReady: boolean = false;
+  private disposed = false;
+  private delegate: 'GPU' | 'CPU' = 'GPU';
+  private exposure?: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null;
+  private revisionImagen = 0;
+  private huellasRecientes: number[] = [];
+  private dark = false;
+  private lastFaceAt = -Infinity;
+
+  private observarImagen(video: HTMLVideoElement | ImageBitmap | VideoFrame) {
+    if (this.exposure === undefined) {
+      if (typeof OffscreenCanvas !== 'function' && typeof document === 'undefined') return false;
+      const canvas =
+        typeof OffscreenCanvas === 'function'
+          ? new OffscreenCanvas(16, 12)
+          : document.createElement('canvas');
+      canvas.width = 16;
+      canvas.height = 12;
+      this.exposure = canvas.getContext('2d', { willReadFrequently: true }) as
+        CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null;
+    }
+    if (!this.exposure) return false;
+    this.exposure.drawImage(video, 0, 0, 16, 12);
+    const pixels = this.exposure.getImageData(2, 1, 12, 10).data;
+    this.exposure.clearRect(0, 0, 16, 12);
+    // Solo conservamos cuatro huellas en memoria. Únicamente el contador sale del detector.
+    let hash = 2166136261;
+    for (const channel of pixels) hash = Math.imul(hash ^ channel, 16777619);
+    if (!this.huellasRecientes.includes(hash)) {
+      this.huellasRecientes.push(hash);
+      if (this.huellasRecientes.length > 4) this.huellasRecientes.shift();
+      this.revisionImagen++;
+    }
+    let dim = 0;
+    for (let i = 0; i < pixels.length; i += 4)
+      if (0.2126 * pixels[i] + 0.7152 * pixels[i + 1] + 0.0722 * pixels[i + 2] < 36) dim++;
+    this.dark = dim >= (0.85 * pixels.length) / 4;
+    return this.dark;
+  }
+
+  constructor(
+    private readonly workerMode = false,
+    private externalPose = false
+  ) {}
+
+  async usarPoseLocal() {
+    this.externalPose = false;
+    this.isReady = false;
+    await this.initialize();
+  }
+
+  medirManosYRostro(video: VideoFrame | ImageBitmap, timestamp: number, continuo = true) {
+    const manos = this.handLandmarker!.detectForVideo(video, timestamp);
+    const rostro = this.necesitaRostro(manos.landmarks.length > 0, timestamp, continuo)
+      ? this.faceLandmarker!.detectForVideo(video, timestamp)
+      : null;
+    return { manos, rostro };
+  }
+
+  private necesitaRostro(hayManos: boolean, timestamp: number, continuo: boolean) {
+    return (continuo && hayManos) || timestamp - this.lastFaceAt >= (continuo ? 180 : 90);
+  }
 
   public async init(): Promise<void> {
+    if (this.disposed) return;
     if (this.isReady) return;
     this.initialization ??= this.initialize().finally(() => {
       this.initialization = null;
@@ -47,33 +109,48 @@ export class VisionService {
     await this.initialization;
   }
 
+  public dispose() {
+    this.disposed = true;
+    this.isReady = false;
+    this.poseLandmarker?.close();
+    this.handLandmarker?.close();
+    this.faceLandmarker?.close();
+    this.poseLandmarker = null;
+    this.handLandmarker = null;
+    this.faceLandmarker = null;
+    this.resetTracking();
+  }
+
   private async initialize(): Promise<void> {
     try {
-      const wasmFileset = await FilesetResolver.forVisionTasks('/wasm');
+      const wasmFileset = await FilesetResolver.forVisionTasks('/wasm', this.workerMode);
+      if (this.disposed) return;
 
       // Conserva los modelos cargados y reintenta solo los que faltan.
       const resultados = await Promise.allSettled([
         // 1. Detector de Pose corporal (landmarks 2D + world 3D en metros)
-        // Umbral calibrado a 0.3 para seguimiento continuo en planos medios/busto sin perder articulaciones
-        this.poseLandmarker ??
-          PoseLandmarker.createFromOptions(wasmFileset, {
-            baseOptions: {
-              modelAssetPath: '/models/pose_landmarker.task',
-              delegate: 'GPU',
-            },
-            runningMode: 'VIDEO',
-            numPoses: 1,
-            minPoseDetectionConfidence: 0.3,
-            minPosePresenceConfidence: 0.3,
-            minTrackingConfidence: 0.3,
-          }),
+        // Umbrales del detector anatómico para planos medios.
+        this.externalPose
+          ? null
+          : (this.poseLandmarker ??
+            PoseLandmarker.createFromOptions(wasmFileset, {
+              baseOptions: {
+                modelAssetPath: '/models/pose_landmarker.task',
+                delegate: this.delegate,
+              },
+              runningMode: 'VIDEO',
+              numPoses: 1,
+              minPoseDetectionConfidence: 0.3,
+              minPosePresenceConfidence: 0.3,
+              minTrackingConfidence: 0.3,
+            })),
 
-        // 2. Detector de Manos (calibrado a 0.3 para evitar pérdida sobre ropa/pecho)
+        // 2. Detector de manos
         this.handLandmarker ??
           HandLandmarker.createFromOptions(wasmFileset, {
             baseOptions: {
               modelAssetPath: '/models/hand_landmarker.task',
-              delegate: 'GPU',
+              delegate: this.delegate,
             },
             runningMode: 'VIDEO',
             numHands: 2,
@@ -87,7 +164,7 @@ export class VisionService {
           FaceLandmarker.createFromOptions(wasmFileset, {
             baseOptions: {
               modelAssetPath: '/models/face_landmarker.task',
-              delegate: 'GPU',
+              delegate: this.delegate,
             },
             outputFaceBlendshapes: true,
             runningMode: 'VIDEO',
@@ -99,6 +176,11 @@ export class VisionService {
       ]);
 
       const [rPose, rHand, rFace] = resultados;
+      if (this.disposed) {
+        for (const resultado of resultados)
+          if (resultado.status === 'fulfilled') resultado.value?.close();
+        return;
+      }
 
       if (rPose.status === 'fulfilled') {
         this.poseLandmarker = rPose.value as PoseLandmarker;
@@ -130,10 +212,15 @@ export class VisionService {
         );
       }
 
-      if (this.poseLandmarker && this.handLandmarker && this.faceLandmarker) {
+      if (
+        (this.externalPose || this.poseLandmarker) &&
+        this.handLandmarker &&
+        this.faceLandmarker
+      ) {
         this.isReady = true;
-        console.log('[VisionService] Servicio activo con GPU. Rostro+Blendshapes activos.');
+        console.log('[VisionService] Servicio activo. Rostro+Blendshapes activos.');
       } else {
+        this.delegate = 'CPU';
         throw new Error(
           'Modelos requeridos (Pose/Manos/Rostro) no disponibles. Revisa los archivos .task en /public/models/.'
         );
@@ -145,27 +232,50 @@ export class VisionService {
   }
 
   public detect(
-    video: HTMLVideoElement,
-    timestamp: number
+    video: HTMLVideoElement | ImageBitmap | VideoFrame,
+    timestamp: number,
+    manos: 'derecha' | 'izquierda' | 'ambas' | 'cualquiera' = 'ambas',
+    concurrente?: {
+      pose: {
+        landmarks: LandmarkPoint[][];
+        worldLandmarks: LandmarkPoint[][];
+      };
+      manos: ReturnType<HandLandmarker['detectForVideo']>;
+      rostro: ReturnType<FaceLandmarker['detectForVideo']> | null;
+    },
+    rostroContinuo = true
   ): {
     landmarks: HolisticFrameLandmarks;
     encuadreValido: boolean;
+    indicacion?: string;
+    origenFrame?: number;
   } {
-    if (!this.isReady || !video || video.readyState < 2) {
+    if (!this.isReady || !video || ('readyState' in video && video.readyState < 2)) {
       this.resetTracking();
       return { landmarks: {}, encuadreValido: false };
     }
     if (this.lastTimestamp !== null && timestamp - this.lastTimestamp > 250) this.resetTracking();
     this.lastTimestamp = timestamp;
 
+    const width =
+      'videoWidth' in video
+        ? video.videoWidth
+        : 'displayWidth' in video
+          ? video.displayWidth
+          : video.width;
+    const height =
+      'videoHeight' in video
+        ? video.videoHeight
+        : 'displayHeight' in video
+          ? video.displayHeight
+          : video.height;
     const result: HolisticFrameLandmarks = {
-      imageAspect: video.videoWidth && video.videoHeight ? video.videoWidth / video.videoHeight : 1,
+      imageAspect: width && height ? width / height : 1,
     };
-    let encuadreValido = false;
 
     // 1. Inferencia de Pose
-    if (this.poseLandmarker) {
-      const poseResult = this.poseLandmarker.detectForVideo(video, timestamp);
+    if (concurrente || this.poseLandmarker) {
+      const poseResult = concurrente?.pose ?? this.poseLandmarker!.detectForVideo(video, timestamp);
       if (poseResult.landmarks && poseResult.landmarks.length > 0) {
         const pLandmarks = poseResult.landmarks[0];
         result.pose = pLandmarks.map((lm) => ({
@@ -183,30 +293,12 @@ export class VisionService {
             visibility: wlm.visibility ?? 1.0,
           }));
         }
-
-        const nose = result.pose[0];
-        const leftShoulder = result.pose[11];
-        const rightShoulder = result.pose[12];
-
-        if (
-          nose &&
-          leftShoulder &&
-          rightShoulder &&
-          nose.x > 0.15 &&
-          nose.x < 0.85 &&
-          nose.y > 0.1 &&
-          nose.y < 0.85 &&
-          leftShoulder.x > 0.1 &&
-          rightShoulder.x < 0.9
-        ) {
-          encuadreValido = true;
-        }
       }
     }
 
     // 2. Inferencia de Manos con resolución anatómica robusta de lateralidad
     if (this.handLandmarker) {
-      const handResult = this.handLandmarker.detectForVideo(video, timestamp);
+      const handResult = concurrente?.manos ?? this.handLandmarker.detectForVideo(video, timestamp);
       if (handResult.landmarks && handResult.landmarks.length > 0) {
         const hands = handResult.landmarks.map((points, index) => ({
           points: points.map((p) => ({ x: p.x, y: p.y, z: p.z, visibility: 1 })),
@@ -239,9 +331,18 @@ export class VisionService {
     }
 
     // 3. Inferencia de Rostro y Blendshapes (Prosoponema)
-    if (this.faceLandmarker) {
-      const faceResult = this.faceLandmarker.detectForVideo(video, timestamp);
-      if (faceResult.faceLandmarks && faceResult.faceLandmarks.length > 0) {
+    // Keep all facial evidence on signing frames. During hand search a lower
+    // cadence is sufficient to guide framing, without repeating coefficients.
+    if (
+      this.faceLandmarker &&
+      (concurrente
+        ? concurrente.rostro !== null
+        : this.necesitaRostro(!!(result.leftHand || result.rightHand), timestamp, rostroContinuo))
+    ) {
+      this.lastFaceAt = timestamp;
+      const faceResult =
+        concurrente?.rostro ?? this.faceLandmarker.detectForVideo(video, timestamp);
+      if (faceResult.faceLandmarks?.[0]?.length) {
         const allFacePoints = faceResult.faceLandmarks[0];
 
         // Mapear solo puntos clave de contorno facial para el canvas
@@ -263,21 +364,57 @@ export class VisionService {
       }
     }
 
-    const inside = (p: LandmarkPoint | undefined) =>
-      p && (p.visibility ?? 1) > 0.5 && p.x > 0.05 && p.x < 0.95 && p.y > 0.05 && p.y < 0.95;
-    encuadreValido =
-      encuadreValido &&
-      !!result.face?.length &&
-      !!inside(result.leftHand?.[0]) &&
-      !!inside(result.rightHand?.[0]) &&
-      !!inside(result.pose?.[11]) &&
-      !!inside(result.pose?.[12]);
-    if (!encuadreValido) this.framingSince = null;
+    const dentro = (p?: LandmarkPoint, margenX = 0.05, margenY = margenX) =>
+      p &&
+      (p.visibility ?? 1) > 0.5 &&
+      p.x > margenX &&
+      p.x < 1 - margenX &&
+      p.y > margenY &&
+      p.y < 1 - margenY;
+    const completa = (puntos?: LandmarkPoint[]) =>
+      puntos?.length === 21 && dentro(puntos[0]) && puntos.every((p) => dentro(p, 0));
+    const izquierda = completa(result.leftHand);
+    const derecha = completa(result.rightHand);
+    let indicacion;
+    const shoulders = result.pose?.slice(11, 13);
+    const shoulderSpan =
+      shoulders?.length === 2 && shoulders.every((p) => (p.visibility ?? 1) >= 0.5)
+        ? Math.hypot(
+            shoulders[0].x - shoulders[1].x,
+            (shoulders[0].y - shoulders[1].y) / result.imageAspect!
+          )
+        : undefined;
+    this.observarImagen(video);
+    if (!izquierda && !derecha && this.dark)
+      indicacion = 'La imagen está oscura. Añade luz frontal.';
+    else if (shoulderSpan !== undefined && shoulderSpan < 0.12)
+      indicacion = 'Acércate a la cámara para que se distingan tus manos.';
+    else if (shoulderSpan !== undefined && shoulderSpan > 0.68)
+      indicacion = 'Aléjate un poco para que tus manos quepan en la imagen.';
+    else if (!dentro(result.pose?.[11]) || !dentro(result.pose?.[12]))
+      indicacion = 'Coloca ambos hombros dentro de la imagen.';
+    else if (
+      !dentro(result.pose?.[0], 0.15, 0.1) ||
+      (rostroContinuo && (izquierda || derecha) && !result.face?.length)
+    )
+      indicacion = 'Centra el rostro en la cámara.';
+    else if (manos === 'cualquiera' && !izquierda && !derecha)
+      indicacion = 'Muestra una mano completa, hasta las puntas de los dedos.';
+    else if (manos === 'ambas' && !izquierda && !derecha)
+      indicacion = 'Muestra las dos manos completas.';
+    else if ((manos === 'ambas' || manos === 'izquierda') && !izquierda)
+      indicacion = 'Coloca toda la mano izquierda dentro de la imagen.';
+    else if ((manos === 'ambas' || manos === 'derecha') && !derecha)
+      indicacion = 'Coloca toda la mano derecha dentro de la imagen.';
+
+    if (indicacion) this.framingSince = null;
     else this.framingSince ??= timestamp;
     if (!result.leftHand && !result.rightHand) this.previousHands = {};
     return {
       landmarks: result,
-      encuadreValido: encuadreValido && timestamp - (this.framingSince ?? timestamp) >= 1000,
+      origenFrame: this.revisionImagen,
+      encuadreValido: this.framingSince !== null && timestamp - this.framingSince >= 1000,
+      indicacion: indicacion ?? 'Mantén el encuadre un segundo.',
     };
   }
 
@@ -287,6 +424,8 @@ export class VisionService {
 
   public resetTracking(): void {
     this.framingSince = null;
+    this.lastFaceAt = -Infinity;
+    this.dark = false;
     this.lastTimestamp = null;
     this.previousHands = {};
   }

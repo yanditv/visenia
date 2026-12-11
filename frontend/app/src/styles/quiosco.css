@@ -1,0 +1,309 @@
+.welcome-view,
+.progress-view {
+  padding-block: var(--vs-section);
+}
+
+.welcome-view {
+  flex: 1;
+  display: grid;
+  align-content: center;
+}
+
+.welcome-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  min-height: min(34rem, 70svh);
+  overflow: clip;
+  border: 1px solid var(--vs-line);
+  border-radius: var(--vs-radius-lg);
+}
+
+.welcome-content {
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 1rem;
+  padding: clamp(1.5rem, 6vw, 6rem);
+}
+
+.welcome-content h1 {
+  max-width: 15ch;
+}
+
+.welcome-content p:not(.eyebrow),
+.hub-heading p,
+.progress-heading p:not(.eyebrow) {
+  max-width: 43ch;
+  color: var(--vs-muted);
+}
+
+.welcome-content small {
+  color: var(--vs-muted);
+  font-size: var(--vs-label);
+}
+
+.welcome-content .btn {
+  margin-block-start: 0.5rem;
+  min-width: min(100%, 14rem);
+  justify-content: space-between;
+}
+
+.welcome-visual {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 12rem;
+  background: var(--brand-red);
+}
+
+.welcome-visual img {
+  position: relative;
+  width: clamp(8rem, 22vw, 19rem);
+  height: auto;
+}
+
+.welcome-frame {
+  position: absolute;
+  inset: clamp(0.75rem, 3.25vw, 3rem);
+  border: 1px solid rgb(255 255 255 / 54%);
+  border-radius: var(--vs-radius);
+}
+
+.hub-heading,
+.progress-heading {
+  display: grid;
+  gap: 0.375rem;
+}
+
+.activity-grid,
+.journey-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--vs-inset);
+}
+
+.activity-card {
+  display: grid;
+  align-content: start;
+  grid-template-rows: auto auto 1fr auto;
+  min-width: 0;
+  gap: 0.75rem;
+  padding: var(--vs-inset);
+  border: 1px solid var(--vs-line);
+  border-top: 3px solid var(--vs-line);
+  border-radius: var(--vs-radius);
+}
+
+.activity-card p {
+  color: var(--vs-muted);
+}
+
+.activity-feature {
+  border-top-color: var(--vs-primary);
+}
+
+.activity-icon {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 0.625rem;
+  background: var(--vs-tint);
+  color: var(--vs-bad);
+  font-size: 1.25rem;
+}
+
+.activity-card .btn {
+  justify-content: space-between;
+  margin-top: 0.25rem;
+  min-height: var(--vs-tap-primary);
+}
+
+.progress-view {
+  display: grid;
+  gap: var(--vs-inset);
+}
+
+.progress-heading {
+  margin-bottom: 0.5rem;
+}
+
+.progress-view .view-toolbar {
+  margin: 0;
+}
+
+.mission-panel {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 0.875rem;
+  padding: var(--vs-inset);
+}
+
+.mission-panel progress {
+  margin-top: 0.75rem;
+  max-width: 32rem;
+}
+
+.mission-panel p {
+  margin-top: 0.25rem;
+}
+
+.visit-points {
+  padding: 0.125rem 0.375rem;
+  border-radius: 0.375rem;
+  background: var(--vs-dark-hover);
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+
+.finish-link {
+  border: 1px solid #8a8a8a;
+}
+
+.idle-content {
+  display: grid;
+  gap: 1rem;
+}
+
+#settings-status:empty,
+#activity-status:empty,
+.practice-view:not([data-fase='guia']) #camera-privacy {
+  display: none;
+}
+
+.practice-view[data-actividad='reto'] .stage-controls:not(.challenge-panel),
+.practice-view[data-actividad='libre']
+  :is(.sena-selector-group, .reference-details, .check-control, #practice-next),
+.stage-controls:has(.practice-result:not([data-state='ready'])) #practice-next,
+.stage-controls:has(.practice-gauge[hidden]) #practice-next {
+  display: none;
+}
+
+.challenge-question,
+.challenge-result,
+.challenge-options {
+  display: grid;
+  gap: 0.625rem;
+}
+
+.challenge-choice {
+  min-height: var(--vs-tap-primary);
+  justify-content: flex-start;
+  text-align: start;
+}
+
+.challenge-choice[data-answer='retry'] {
+  border-color: var(--vs-bad);
+  background: var(--vs-tint);
+  color: var(--vs-bad);
+}
+
+.challenge-choice[data-answer='correct'] {
+  border-color: var(--vs-ok);
+  background: var(--vs-ok-bg);
+  color: var(--vs-ok);
+  opacity: 1;
+}
+
+.challenge-message:empty {
+  display: none;
+}
+
+.challenge-message {
+  padding: 0.625rem 0.75rem;
+  border-inline-start: 3px solid currentColor;
+  border-radius: 0.5rem;
+  background: var(--vs-canvas);
+}
+
+.challenge-message[data-state='correct'] {
+  background: var(--vs-ok-bg);
+  color: var(--vs-ok);
+}
+
+.challenge-stars {
+  color: var(--vs-primary);
+  font-size: 2rem;
+  letter-spacing: 0.15em;
+  line-height: 1.2;
+}
+
+.practice-view[data-actividad='reto'] .practice-stage:has(#challenge-result:not([hidden])) {
+  grid-template-columns: minmax(0, 38rem);
+  justify-content: center;
+}
+
+.practice-view[data-actividad='reto']
+  .practice-stage:has(#challenge-result:not([hidden]))
+  .stage-visual {
+  display: none;
+}
+
+@media (min-width: 781px) {
+  .practice-view[data-actividad='reto'] .practice-stage:has(#challenge-result[hidden]) {
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 840px) {
+  .activity-grid,
+  .journey-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .activity-feature {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 650px) {
+  .welcome-panel,
+  .activity-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .welcome-panel {
+    min-height: 0;
+  }
+
+  .visit-points {
+    display: none;
+  }
+}
+
+@media (max-width: 410px) {
+  .journey-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  main:not([hidden]) {
+    animation: mostrar-vista 160ms ease-out;
+  }
+
+  .challenge-result:not([hidden]) .challenge-stars {
+    animation: reconocer-acierto 275ms ease-out;
+  }
+
+  @keyframes mostrar-vista {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  @keyframes reconocer-acierto {
+    from {
+      opacity: 0;
+      transform: scale(0.94);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+}

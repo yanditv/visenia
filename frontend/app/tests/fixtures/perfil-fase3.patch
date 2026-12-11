@@ -1,0 +1,168 @@
+--- a/frontend/app/src/main.ts
++++ b/frontend/app/src/main.ts
+@@ -64,7 +64,7 @@
+ let preparationId = 0;
+ 
+ // ─── Servicios ───────────────────────────────────────────────────────────────
+-const cameraService = new CameraService(video);
++const cameraService = new CameraService(video, recuperarCamara);
+ const referenceStatus = document.getElementById('reference-status') as HTMLSpanElement;
+ const trackingCanvas = document.getElementById('tracking-canvas') as HTMLCanvasElement;
+ const trackingToggle = document.getElementById('toggle-tracking')!;
+@@ -113,7 +113,7 @@
+ reconocimientoLibre.addEventListener('change', cancelarPractica);
+ manoPreferida.addEventListener('change', cancelarPractica);
+ cancelPreparation.addEventListener('click', cancelarPractica);
+-probarSena.addEventListener('click', iniciarPractica);
++probarSena.addEventListener('click', () => iniciarPractica());
+ 
+ function activarToma() {
+   const ref = catalogoService.getNivel();
+@@ -132,16 +132,19 @@
+   );
+ }
+ 
+-async function iniciarPractica() {
++async function iniciarPractica(reconexion = false) {
+   if (actividadActual === 'reto') return;
+   if (practicaLsec.grabando || practicaLsec.puedeReenviar) return activarToma();
+   if (fase !== 'guia' || activeUnit === null || !avatarViewer?.getVrm()) return;
++  recuperacionDeCamara = reconexion;
+   const token = ++preparationId;
+   practicaLsec.cancelar();
+   annotation.finish();
+   isSimulating = false;
+   btnToggleSynthetic.textContent = mensajes.activarSimulacion;
+   cambiarFase('preparando');
++  if (reconexion)
++    referenceStatus.textContent = 'Reconectando la cámara. La toma volverá a empezar.';
+   if (window.matchMedia?.('(max-width: 780px)').matches) {
+     avatarSource.focus({ preventScroll: true });
+     avatarSource.scrollIntoView({ block: 'start' });
+@@ -163,6 +166,21 @@
+   }
+   countdownEnd = performance.now() + 3000;
+   cambiarFase('cuenta');
++}
++
++function recuperarCamara() {
++  const reintentar = fase !== 'guia' && !recuperacionDeCamara && !document.hidden;
++  cancelarPractica();
++  annotation.finish();
++  if (reintentar) {
++    void iniciarPractica(true);
++    return;
++  }
++  resourceStatus(
++    'camera',
++    'Se perdió la cámara. Revisa la conexión y vuelve a practicar.',
++    'error'
++  );
+ }
+ 
+ function falloSeguimiento(error: unknown) {
+@@ -216,6 +234,7 @@
+ let cameraRequest = 0;
+ let cameraOwner = 0;
+ let cameraOwnerRequest = 0;
++let recuperacionDeCamara = false;
+ let animationFrame: number | null = null;
+ const loadErrors = new Set<string>();
+ 
+--- a/frontend/app/src/camera/camera-service.ts
++++ b/frontend/app/src/camera/camera-service.ts
+@@ -20,7 +20,10 @@
+   private stream: MediaStream | null = null;
+   private videoElement: HTMLVideoElement | null = null;
+ 
+-  constructor(videoElement: HTMLVideoElement) {
++  constructor(
++    videoElement: HTMLVideoElement,
++    private readonly alPerderCamara?: () => void
++  ) {
+     this.videoElement = videoElement;
+   }
+ 
+@@ -51,6 +54,17 @@
+         throw new Error('Solicitud de cámara cancelada.');
+       }
+       this.stream = stream;
++      for (const track of stream.getVideoTracks()) {
++        track.addEventListener(
++          'ended',
++          () => {
++            if (this.stream !== stream) return;
++            this.stop();
++            this.alPerderCamara?.();
++          },
++          { once: true }
++        );
++      }
+       if (this.videoElement) {
+         this.videoElement.srcObject = this.stream;
+         await this.videoElement.play();
+--- a/frontend/app/src/practica/practica-lsec.ts
++++ b/frontend/app/src/practica/practica-lsec.ts
+@@ -47,6 +47,7 @@
+   private ultimoEnvio = 0;
+   private ultimaMano = -Infinity;
+   private inicioVentana = 0;
++  private cuadrosNuevosConManos = 0;
+   private fase?: EstadoVivo;
+   private sugerenciaAnterior?: string;
+ 
+@@ -91,6 +92,7 @@
+     this.ultimoEnvio = 0;
+     this.ultimaMano = -Infinity;
+     this.inicioVentana = 0;
++    this.cuadrosNuevosConManos = 0;
+     this.alCompararEnVivo?.('');
+     this.colores.clear();
+     this.reintento = undefined;
+@@ -145,6 +147,7 @@
+     if (ms - this.ultimaMano > 350 && Number.isFinite(this.ultimaMano)) {
+       this.ultimaMano = -Infinity;
+       this.sugerenciaAnterior = undefined;
++      this.cuadrosNuevosConManos = 0;
+       this.consultaEnVivo?.abort();
+       this.indicar('espera', 'Coloca las manos dentro del encuadre.');
+     }
+@@ -176,21 +179,15 @@
+           this.indicar('en_curso', 'Seña en progreso.');
+         }
+         this.ultimaMano = ms;
+-      }
+-      if (
+-        this.alCompararEnVivo &&
+-        !this.consultaEnVivo &&
+-        ms - this.ultimoEnvio >= pasoMs &&
+-        (frame.mano_derecha?.length || frame.mano_izquierda?.length)
+-      ) {
+-        const nuevas = toma.frames
+-          .slice(this.inicioVentana)
+-          .filter(
+-            (f) =>
+-              f.timestamp_ms > this.ultimoEnvio &&
+-              (f.mano_derecha?.length || f.mano_izquierda?.length)
+-          );
+-        if (nuevas.length >= 5) void this.compararEnVivo(toma, ms);
++        if (ms > this.ultimoEnvio) this.cuadrosNuevosConManos++;
++        if (
++          this.alCompararEnVivo &&
++          !this.consultaEnVivo &&
++          ms - this.ultimoEnvio >= pasoMs &&
++          this.cuadrosNuevosConManos >= 5
++        ) {
++          void this.compararEnVivo(toma, ms);
++        }
+       }
+     }
+   }
+@@ -199,6 +196,7 @@
+     const control = new AbortController();
+     this.consultaEnVivo = control;
+     this.ultimoEnvio = ms;
++    this.cuadrosNuevosConManos = 0;
+     if (this.fase === 'en_curso' || this.fase === 'preparado')
+       this.indicar('analizando', 'Analizando el movimiento…');
+     const inicio = Math.max(toma.frames[this.inicioVentana].timestamp_ms, ms - ventanaMs);

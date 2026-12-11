@@ -4,9 +4,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const THREE = require('three');
 const { VRMHumanoid } = require('@pixiv/three-vrm');
-const { VrmAvatarViewer } = require('./load-ts.cjs')('src/avatar/vrm-loader-spike.ts');
+const { VrmAvatarViewer } = require('./load-ts.cjs')('src/avatar/vrm-avatar-viewer.ts');
 
-test('palma frontal conserva su normal en la jerarquía real de visenia.vrm', () => {
+function makeRig() {
   const bytes = fs.readFileSync(path.join(__dirname, '../public/models/visenia.vrm'));
   const gltf = JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)).toString());
   const nodes = gltf.nodes.map((n) => {
@@ -28,6 +28,11 @@ test('palma frontal conserva su normal en la jerarquía real de visenia.vrm', ()
   );
   const viewer = Object.create(VrmAvatarViewer.prototype);
   viewer.currentVrm = { humanoid };
+  return { viewer, humanoid };
+}
+
+test('palma frontal conserva su normal en la jerarquía real de visenia.vrm', () => {
+  const { viewer, humanoid } = makeRig();
   const hand = Array.from({ length: 21 }, () => ({ x: 0.5, y: 0.7, z: 0 }));
   for (const [start, x] of [
     [5, 0.45],
@@ -47,4 +52,54 @@ test('palma frontal conserva su normal en la jerarquía real de visenia.vrm', ()
       .normalize();
     assert.ok(Math.abs(normal.z) > 0.99, `${side}: normal real ${normal.toArray()}`);
   }
+});
+
+test('ADIÓS conserva lado y dirección de las falanges en el VRM durante la guía', () => {
+  const { viewer, humanoid } = makeRig();
+  const { referencias } = JSON.parse(
+    fs.readFileSync(
+      path.join(__dirname, '../../../backend/resources/lsec-experimental.json'),
+      'utf8'
+    )
+  );
+  const entry = referencias.find((r) => r.referencia.id === 'ref-adios');
+  assert.equal(entry.referencia.mano_dominante, 'derecha');
+  let comparisons = 0;
+  for (const frame of entry.referencia.frames) {
+    const hand = frame.mano_derecha;
+    if (!hand) continue;
+    const aspect = entry.ancho / entry.alto;
+    viewer.updatePose({ poseWorld: frame.pose_world, rightHand: hand, imageAspect: aspect }, false);
+    viewer.applyDirectMirrorKinematics(viewer.latestLandmarks);
+    humanoid.update();
+    for (const [finger, base] of [
+      ['Thumb', 1],
+      ['Index', 5],
+      ['Middle', 9],
+      ['Ring', 13],
+      ['Little', 17],
+    ]) {
+      const joints =
+        finger === 'Thumb'
+          ? ['Metacarpal', 'Proximal', 'Distal']
+          : ['Proximal', 'Intermediate', 'Distal'];
+      for (let j = 0; j < 2; j++) {
+        const a = hand[base + j],
+          b = hand[base + j + 1];
+        const expected = new THREE.Vector3(
+          (b.x - a.x) * aspect,
+          a.y - b.y,
+          (a.z - b.z) * aspect
+        ).normalize();
+        const position = (joint) =>
+          humanoid.getRawBoneNode('right' + finger + joint).getWorldPosition(new THREE.Vector3());
+        const observed = position(joints[j + 1])
+          .sub(position(joints[j]))
+          .normalize();
+        assert.ok(expected.dot(observed) > 0.99, finger + ' ' + joints[j]);
+        comparisons++;
+      }
+    }
+  }
+  assert.ok(comparisons >= 100);
 });

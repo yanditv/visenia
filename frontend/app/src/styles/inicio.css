@@ -1,0 +1,46 @@
+.home-view,
+.map-view,
+.practice-view {
+  padding-block: var(--vs-section);
+}
+
+.home-view {
+  display: grid;
+  gap: var(--vs-section);
+}
+
+.theme-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.journey-card {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  gap: 0.5rem;
+  padding: var(--vs-inset);
+  border: 1px solid var(--vs-line);
+  border-radius: var(--vs-radius);
+}
+
+.journey-card strong {
+  font-size: var(--vs-h2);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.metric-label {
+  font-size: var(--vs-label);
+}
+
+#tematicas-grid {
+  scroll-margin-block: var(--vs-inset);
+}
+
+#tematicas-disponibles[data-state='error'] {
+  color: var(--vs-bad);
+}

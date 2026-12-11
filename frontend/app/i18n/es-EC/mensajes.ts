@@ -3,18 +3,18 @@ export const preferencias = {
 };
 
 export const themes = [
-  ['Saludos', 'Primeros encuentros y presentaciones', '👋'],
-  ['Familia', 'Las personas que nos acompañan', '🏡'],
-  ['Colores', 'Un mundo lleno de matices', '🎨'],
-  ['Números', 'Cantidades para el día a día', '🔢'],
-  ['Días', 'Organiza y comparte tu semana', '📅'],
-  ['Escuela', 'Aprende y participa en clase', '📚'],
-  ['Alimentos', 'Sabores y comidas cotidianas', '🍎'],
-  ['Emociones', 'Expresa cómo te sientes', '💛'],
-  ['Lugares', 'Descubre tu entorno', '📍'],
-  ['Verbos frecuentes', 'Acciones que nos conectan', '✨'],
-  ['Preguntas', 'Abre nuevas conversaciones', '💬'],
-  ['Cortesía', 'Pequeños gestos para convivir', '🤝'],
+  ['Saludos', 'Primeros encuentros y presentaciones', 'hand'],
+  ['Familia', 'Las personas que nos acompañan', 'users-round'],
+  ['Colores', 'Un mundo lleno de matices', 'palette'],
+  ['Números', 'Cantidades para el día a día', 'hash'],
+  ['Días', 'Organiza y comparte tu semana', 'calendar-days'],
+  ['Escuela', 'Aprende y participa en clase', 'book-open'],
+  ['Alimentos', 'Sabores y comidas cotidianas', 'apple'],
+  ['Emociones', 'Expresa cómo te sientes', 'heart'],
+  ['Lugares', 'Descubre tu entorno', 'map-pin'],
+  ['Verbos frecuentes', 'Acciones que nos conectan', 'sparkles'],
+  ['Preguntas', 'Abre nuevas conversaciones', 'messages-square'],
+  ['Cortesía', 'Pequeños gestos para convivir', 'heart-handshake'],
 ];
 
 export const mensajes = {
@@ -89,7 +89,7 @@ export const mapa = {
   nivel: (level: number) => 'NIVEL ' + level,
   disponibles: (count: number) =>
     count === 1 ? '1 nivel disponible' : count + ' niveles disponibles',
-  etiqueta: (level: number, glosa?: string) =>
+  etiqueta: (level: string, glosa?: string) =>
     glosa
       ? 'Nivel ' + level + ', ' + glosa + ', disponible'
       : 'Nivel ' + level + ', próximamente, inhabilitado',

@@ -10,11 +10,11 @@ test('inicio muestra doce temáticas sin iniciar avatar, seguimiento ni cámara'
   assert.equal(app.raf.size, 0);
 });
 
-test('entrar carga los tres recursos y filtra HOLA; Cortesía contiene GRACIAS y POR FAVOR', async () => {
+test('entrar reproduce la guía sin cámara y filtra HOLA; Cortesía contiene GRACIAS y POR FAVOR', async () => {
   const app = boot();
   await flush();
   await app.card(1).click();
-  assert.deepEqual([app.counts.avatar, app.counts.vision, app.counts.camera], [1, 1, 1]);
+  assert.deepEqual([app.counts.avatar, app.counts.vision, app.counts.camera], [1, 0, 0]);
   assert.deepEqual(
     app.element('select-catalogo-sena').children.map((x) => x.value),
     ['ref-hola']
@@ -28,7 +28,7 @@ test('entrar carga los tres recursos y filtra HOLA; Cortesía contiene GRACIAS y
     app.element('select-catalogo-sena').children.map((x) => x.value),
     ['ref-gracias', 'ref-por-favor']
   );
-  assert.deepEqual([app.counts.avatar, app.counts.vision, app.counts.camera], [1, 1, 2]);
+  assert.deepEqual([app.counts.avatar, app.counts.vision, app.counts.camera], [1, 0, 0]);
 });
 
 test('temática vacía muestra niveles inhabilitados sin abrir cámara ni avatar', async () => {
@@ -53,9 +53,10 @@ test('cámara denegada conserva el avatar y el catálogo y permite reintentar', 
   });
   await flush();
   await app.card(1).click();
+  await app.element('probar-sena').click();
   assert.match(app.element('load-camera').textContent, /denegado/i);
   assert.equal(app.element('btn-player-play').disabled, false);
-  await app.element('btn-toggle-camera').click();
+  await app.element('probar-sena').click();
   assert.equal(app.running(), true);
   assert.equal(app.counts.avatar, 1);
 });
@@ -78,7 +79,7 @@ test('salir durante la carga y reingresar no reactiva recursos de la sesión ant
   camera.resolve();
   await Promise.all([first, second]);
   assert.equal(app.counts.avatar, 1);
-  assert.equal(app.counts.vision, 1);
+  assert.equal(app.counts.vision, 0);
   assert.equal(app.element('practice-title').textContent, 'Cortesía');
   await app.element('btn-volver-tematicas').click();
   assert.equal(app.running(), false);
@@ -97,7 +98,7 @@ test('fallo del avatar admite reintento sin reiniciar cámara ni MediaPipe', asy
   await app.card(1).click();
   assert.match(app.element('load-avatar').textContent, /no disponible/i);
   await app.element('btn-retry-resources').click();
-  assert.deepEqual([app.counts.avatar, app.counts.vision, app.counts.camera], [2, 1, 1]);
+  assert.deepEqual([app.counts.avatar, app.counts.vision, app.counts.camera], [2, 0, 0]);
 });
 
 test('fallo del catálogo se muestra sin bloquear el espejo', async () => {
@@ -106,68 +107,88 @@ test('fallo del catálogo se muestra sin bloquear el espejo', async () => {
   await app.element('tab-practica').click();
   await flush();
   assert.match(app.element('catalogo-notice').textContent, /no se pudo cargar/i);
+  assert.equal(app.running(), false);
+  await app.element('probar-sena').click();
   assert.equal(app.running(), true);
   assert.equal(app.element('btn-player-play').disabled, true);
 });
 
-test('reintentar un modelo mientras la cámara espera permiso no duplica su apertura', async () => {
+test('cancelar mientras espera permiso descarta una apertura tardía', async () => {
   const camera = deferred();
-  let attempts = 0;
-  const app = boot({
-    camera: () => camera.promise,
-    avatar: async () => {
-      if (++attempts === 1) throw Error('No disponible');
-    },
-  });
+  const app = boot({ camera: () => camera.promise });
   await flush();
-  const entry = app.card(1).click();
-  await flush();
-  const retry = app.element('btn-retry-resources').click();
+  await app.card(1).click();
+  const pending = app.element('probar-sena').click();
+  app.element('probar-sena').click();
+  app.element('cancelar-preparacion').click();
   camera.resolve();
-  await Promise.all([entry, retry]);
+  await pending;
   assert.equal(app.counts.camera, 1);
-  assert.equal(app.running(), true);
+  assert.equal(app.running(), false);
+  assert.equal(app.element('practice-view').dataset.fase, 'guia');
 });
 
-test('volver mientras reproduce y cambiar de temática deja el reproductor en pausa con etiqueta correcta', async () => {
+test('la guía se reproduce sola al entrar y al volver a otra temática', async () => {
   const app = boot();
   await flush();
   await app.card(12).click();
-  app.element('btn-player-play').click();
   assert.match(app.element('btn-player-play').textContent, /Pausar/);
+  app.element('btn-player-play').click();
+  assert.match(app.element('btn-player-play').textContent, /Reproducir/);
   app.element('btn-volver-tematicas').click();
   await app.card(1).click();
-  assert.equal(app.element('btn-player-play').textContent, '▶ Reproducir');
-  assert.equal(app.element('btn-player-play').classList.contains('playing'), false);
+  assert.match(app.element('btn-player-play').textContent, /Pausar/);
 });
 
-test('el catálogo tardío conserva el modo espejo elegido durante la descarga', async () => {
-  const catalog = deferred();
-  const app = boot({ catalog: () => catalog.promise });
-  await flush();
-  await app.element('tab-practica').click();
-  await flush();
-  app.element('btn-mode-espejo').click();
-  assert.equal(app.element('btn-mode-espejo').attributes['aria-pressed'], 'true');
-  catalog.resolve();
-  await flush();
-  assert.equal(app.element('btn-mode-espejo').attributes['aria-pressed'], 'true');
-});
-test('un fotograma detenido libera el espejo y el avatar y no repite inferencia', async () => {
+test('la cuenta precede al espejo y a la captura; volver a la guía libera la cámara', async (t) => {
+  let ahora = 0;
+  t.mock.method(performance, 'now', () => ahora);
   const landmarks = { pose: [{ x: 0.4, y: 0.5, z: 0 }] };
   const app = boot({ detect: () => ({ landmarks, encuadreValido: true }) });
   await flush();
   await app.card(1).click();
-  app.element('btn-mode-espejo').click();
-  app.element('webcam-video').currentTime = 1;
-  app.frame(100);
+  await app.element('probar-sena').click();
+  const countdown = app.element('practice-countdown');
+  for (const [ms, texto] of [
+    [0, '3'],
+    [1000, '2'],
+    [2000, '1'],
+  ]) {
+    app.frame((ahora = ms));
+    assert.equal(countdown.textContent, texto);
+    assert.equal(app.counts.detections, 1); // Preparación del detector, previa a la toma.
+  }
+  app.frame((ahora = 3000));
+  await flush();
+  app.frame((ahora = 3020));
+  assert.equal(countdown.hidden, true);
+  assert.equal(app.element('avatar-source').textContent, 'Avatar espejo');
+  assert.equal(app.element('probar-sena').textContent, 'Terminar toma');
   assert.equal(app.poses.at(-1), landmarks);
-  app.frame(500);
+  app.frame((ahora = 3500));
   assert.deepEqual(app.poses.at(-1), {});
-  assert.equal(app.counts.detections, 1);
+  assert.equal(app.counts.detections, 2);
+  app.frame((ahora = 9000));
+  assert.equal(app.running(), false);
+  assert.equal(app.element('avatar-source').textContent, 'Avatar guía');
+  assert.match(app.element('resultado-lsec').textContent, /más cuadros/);
 });
 
-test('un fallo de inferencia conserva el bucle y admite reintentar el seguimiento', async () => {
+test('salir durante la cuenta impide iniciar una captura al reingresar', async () => {
+  const app = boot();
+  await flush();
+  await app.card(1).click();
+  await app.element('probar-sena').click();
+  assert.equal(app.element('practice-view').dataset.fase, 'cuenta');
+  app.element('btn-volver-tematicas').click();
+  await app.card(12).click();
+  app.frame(performance.now() + 4000);
+  assert.equal(app.running(), false);
+  assert.equal(app.counts.detections, 1);
+  assert.equal(app.element('practice-view').dataset.fase, 'guia');
+});
+
+test('un fallo de inferencia conserva la guía y permite iniciar otra cuenta', async () => {
   let failing = true;
   const app = boot({
     detect: () => {
@@ -177,18 +198,16 @@ test('un fallo de inferencia conserva el bucle y admite reintentar el seguimient
   });
   await flush();
   await app.card(1).click();
-  app.element('webcam-video').currentTime = 1;
-  assert.doesNotThrow(() => app.frame(100));
+  await app.element('probar-sena').click();
+  app.frame(performance.now() + 3050);
   assert.equal(app.raf.size, 1);
   assert.match(app.element('load-vision').textContent, /GPU perdido/);
-  app.element('webcam-video').currentTime = 2;
-  app.frame(200);
-  assert.equal(app.counts.detections, 1);
+  assert.equal(app.running(), false);
   failing = false;
-  await app.element('btn-retry-resources').click();
-  app.frame(300);
-  assert.equal(app.counts.detections, 2);
-  assert.equal(app.raf.size, 1);
+  await app.element('probar-sena').click();
+  app.frame(performance.now() + 3050);
+  assert.equal(app.counts.detections, 3);
+  assert.equal(app.element('practice-view').dataset.fase, 'espejo');
 });
 test('el mapa solo inicia recursos al comenzar un nivel cargado y conserva su selección', async () => {
   const app = boot();
@@ -199,7 +218,7 @@ test('el mapa solo inicia recursos al comenzar un nivel cargado y conserva su se
   const nodes = app.element('level-path').children.map((item) => item.children[0]);
   assert.deepEqual(
     nodes.map((node) => node.disabled),
-    [false, false, true, true, true, true]
+    [false, false]
   );
   nodes[1].click();
   assert.equal(app.element('level-title').textContent, 'POR FAVOR');
@@ -224,4 +243,38 @@ test('el mapa actualiza los niveles cuando el catálogo llega tarde', async () =
   assert.equal(app.element('btn-start-level').disabled, false);
   assert.equal(app.element('level-title').textContent, 'HOLA');
   assert.deepEqual([app.counts.avatar, app.counts.vision, app.counts.camera], [0, 0, 0]);
+});
+
+test('el progreso tardío conserva la seña que el usuario eligió en el mapa', async () => {
+  let actualizarProgreso;
+  const app = boot({ trayectoria: (actualizar) => (actualizarProgreso = actualizar) });
+  await flush();
+  app.theme(12).click();
+  app.element('level-path').children[1].children[0].click();
+  actualizarProgreso(new Map([['ref-gracias', 88]]));
+  assert.equal(app.element('level-title').textContent, 'POR FAVOR');
+  assert.equal(app.element('map-view').dataset.selection, 'true');
+  assert.match(app.element('level-path').children[0].children[2].textContent, /88/);
+  await app.element('btn-start-level').click();
+  assert.equal(app.element('select-catalogo-sena').value, 'ref-por-favor');
+});
+
+test('un cuadro del detector que llega después de cancelar no mueve el avatar guía', async () => {
+  const late = deferred();
+  let calls = 0;
+  const app = boot({
+    detect: () => (++calls === 1 ? { landmarks: {}, encuadreValido: false } : late.promise),
+  });
+  await flush();
+  await app.card(1).click();
+  await app.element('probar-sena').click();
+  app.frame(performance.now() + 3050);
+  app.element('cancelar-preparacion').click();
+  const latePose = { pose: [{ x: 0.1, y: 0.2, z: 0 }] };
+  late.resolve({ landmarks: latePose, encuadreValido: true });
+  await flush();
+  app.frame(performance.now() + 3100);
+  assert.equal(app.element('practice-view').dataset.fase, 'guia');
+  assert.equal(app.running(), false);
+  assert.ok(!app.poses.includes(latePose));
 });

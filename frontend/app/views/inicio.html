@@ -1,0 +1,54 @@
+<main id="home-view" class="page-shell home-view" aria-labelledby="home-title" hidden>
+  <section class="hub-heading">
+    <h1 id="home-title" tabindex="-1">¿Qué quieres descubrir hoy?</h1>
+    <p>Empieza mirando una seña o elige una actividad.</p>
+  </section>
+  <div class="activity-grid">
+    <article class="activity-card activity-feature">
+      <span class="activity-icon"><span data-lucide="book-open"></span></span>
+      <h2>Explora y practica</h2>
+      <p>Elige una temática, observa al avatar y practica frente a la cámara cuando estés listo.</p>
+      <a class="btn btn-primary" id="continuar-practica" href="#tematicas-grid">
+        <span id="continuar-texto">Ver temáticas</span><span data-lucide="arrow-right"></span>
+      </a>
+    </article>
+    <article class="activity-card">
+      <span class="activity-icon"><span data-lucide="sparkles"></span></span>
+      <h2>Reto del avatar</h2>
+      <p>Observa la seña y elige qué significa. Puedes pedir una pista o volver a mirar.</p>
+      <button class="btn btn-secondary activity-action" type="button" id="start-challenge">
+        Jugar sin cámara <span data-lucide="arrow-right"></span>
+      </button>
+    </article>
+    <article class="activity-card">
+      <span class="activity-icon"><span data-lucide="scan-line"></span></span>
+      <h2>Reconocimiento libre</h2>
+      <p>Haz una seña que conozcas. Viseña buscará una coincidencia en su catálogo.</p>
+      <button class="btn btn-secondary activity-action" type="button" id="start-free">
+        Probar una seña <span data-lucide="arrow-right"></span>
+      </button>
+    </article>
+  </div>
+  <p id="activity-status" class="metric-note" role="status"></p>
+
+  <section aria-labelledby="tematicas-title" class="learning-units">
+    <div class="section-heading">
+      <h2 id="tematicas-title">Explora las temáticas</h2>
+      <span class="metric-note" id="tematicas-disponibles" role="status">Cargando catálogo…</span>
+    </div>
+    <div
+      id="tematicas-grid"
+      class="themes-grid"
+      tabindex="-1"
+      aria-label="Temáticas de aprendizaje"
+    ></div>
+    <div class="theme-actions">
+      <button type="button" id="mostrar-tematicas" class="text-action" aria-pressed="false">
+        Ver temáticas futuras
+      </button>
+      <button type="button" id="retry-home-catalog" class="btn btn-secondary" hidden>
+        <span data-lucide="refresh-cw"></span> Reintentar catálogo
+      </button>
+    </div>
+  </section>
+</main>

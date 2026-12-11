@@ -6,7 +6,9 @@
  * - Control de reproducción interactivo: Play / Pausa / Scrubbing / Velocidad 1x y 0.5x (RF-08)
  * - Emisión de landmarks por fotograma para el solver Kalidokit
  */
-import { Quaternion } from 'three';
+import { Quaternion } from 'three/src/math/Quaternion.js';
+import { clienteLsec } from '../../../../contracts/typescript/cliente-lsec';
+import type { CatalogoLsec } from '../../../../contracts/typescript/visena-lsec.types';
 import {
   ReferenciaSenaData,
   FrameCapturaSchema,
@@ -15,14 +17,44 @@ import {
 } from '../anotador/annotation-service';
 import { HolisticFrameLandmarks, LandmarkPoint } from '../render/skeleton-renderer';
 
+export type Nivel = ReferenciaSenaData | CatalogoLsec['referencias'][number];
+type Guia = Pick<
+  ReferenciaSenaData,
+  'id' | 'glosa' | 'frames' | 'segmentacion' | 'mano_dominante'
+> & {
+  metadatos_grabacion: { fps: number };
+  permite_alternancia_manual?: boolean;
+  parametros_fonologicos?: ReferenciaSenaData['parametros_fonologicos'];
+};
+
+function interpolatePoints(a: LandmarkPoint[], b: LandmarkPoint[], t: number): LandmarkPoint[] {
+  return a.map((p, i) => ({
+    x: p.x + (b[i].x - p.x) * t,
+    y: p.y + (b[i].y - p.y) * t,
+    z: (p.z ?? 0) + ((b[i].z ?? 0) - (p.z ?? 0)) * t,
+    visibility: Math.min(p.visibility ?? 1, b[i].visibility ?? 1),
+  }));
+}
+
+async function leerCatalogo(response: Response): Promise<ReferenciaSenaData[]> {
+  if (!response.ok) throw new Error(`Error HTTP ${response.status} al cargar catálogo de señas.`);
+  const rows: unknown = await response.json();
+  validateCatalog(rows);
+  return rows;
+}
+
 export class CatalogoPlayerService {
-  private catalogo: ReferenciaSenaData[] = [];
-  private selectedSena: ReferenciaSenaData | null = null;
+  private catalogo: Nivel[] = [];
+  private nivel: Nivel | null = null;
+  private selectedSena: Guia | null = null;
+  private readonly api = clienteLsec();
   private isPlaying: boolean = false;
   private playbackSpeed: number = 1.0; // 1.0 = normal, 0.5 = lenta (RF-08)
   private currentFrameIndex: number = 0;
   private lastTickTime: number = 0;
   private playbackTimeMs = 0;
+  private readonly previews = new WeakMap<Guia, HolisticFrameLandmarks[]>();
+  private lastPreview?: { guide: Guia; time: number; landmarks: HolisticFrameLandmarks };
   private isLoaded: boolean = false;
 
   private async publishedCatalog(): Promise<ReferenciaSenaData[]> {
@@ -31,34 +63,56 @@ export class CatalogoPlayerService {
       typeof caches === 'undefined'
         ? undefined
         : await caches.open('lsec-referencias-publicadas-v1').catch(() => undefined);
-    let response: Response | undefined;
     try {
-      response = await fetch(url, { signal: AbortSignal.timeout(4000), cache: 'no-store' });
+      const response = await fetch(url, {
+        signal: AbortSignal.timeout(4000),
+        cache: 'no-store',
+        credentials: 'omit',
+      });
+      const backup = cache ? response.clone() : undefined;
+      const rows = await leerCatalogo(response);
+      if (cache && backup) await cache.put(url, backup).catch(() => undefined);
+      return rows;
     } catch {
-      // Una sesión sin red puede reproducir la última publicación verificada.
+      const backup = await cache?.match(url).catch(() => undefined);
+      return backup ? leerCatalogo(backup).catch(() => []) : [];
     }
-    if (!response?.ok || response.headers?.get('content-type')?.includes('text/html')) {
-      response = await cache?.match(url).catch(() => undefined);
-      if (!response) return [];
-    }
-    const backup = cache ? response.clone() : undefined;
-    const rows: unknown = await response.json();
-    validateCatalog(rows);
-    if (cache && backup) await cache.put(url, backup).catch(() => undefined);
-    return rows;
   }
 
-  public async loadCatalog(url?: string): Promise<ReferenciaSenaData[]> {
+  public async loadCatalog(url?: string): Promise<Nivel[]> {
     try {
-      let data: unknown = url ? [] : await this.publishedCatalog();
-      if (Array.isArray(data) && !data.length) {
-        const res = await fetch(url ?? '/data/referencias-v1.json');
-        if (!res.ok) throw new Error(`Error HTTP ${res.status} al cargar catálogo de señas.`);
-        data = await res.json();
+      const [published, index] = url
+        ? [[], undefined]
+        : await Promise.all([
+            this.publishedCatalog(),
+            this.api.catalogo(AbortSignal.timeout(10000)).catch(() => undefined),
+          ]);
+      const entradas = Array.isArray(index?.referencias) ? index.referencias : [];
+      const drafts = entradas.filter((r) => r?.estado === 'experimental');
+      const alternables = new Set<string>(
+        entradas
+          .filter((r) => r?.estado === 'publicada' && r.permite_alternancia_manual)
+          .map((r) => r.id)
+      );
+      let data = published;
+      if (!data.length) {
+        try {
+          const res = await fetch(url ?? '/data/referencias-v1.json', {
+            signal: AbortSignal.timeout(10000),
+          });
+          data = await leerCatalogo(res);
+        } catch (error) {
+          if (!drafts.length) throw error;
+        }
       }
-      validateCatalog(data);
-      this.catalogo = data;
+      const ids = new Set(drafts.map((r) => String(r.id)));
+      const guias = data
+        .filter((r) => !ids.has(r.id))
+        .map((r) => (alternables.has(r.id) ? { ...r, permite_alternancia_manual: true } : r));
+      this.catalogo = [...guias, ...drafts];
+      this.nivel = null;
       this.selectedSena = null;
+      this.lastPreview = undefined;
       this.isPlaying = false;
       this.isLoaded = true;
 
@@ -70,7 +124,9 @@ export class CatalogoPlayerService {
       return this.catalogo;
     } catch (err) {
       this.catalogo = [];
+      this.nivel = null;
       this.selectedSena = null;
+      this.lastPreview = undefined;
       this.isLoaded = false;
       this.isPlaying = false;
       console.error('[CatalogoPlayer] Error al cargar catálogo:', err);
@@ -78,37 +134,90 @@ export class CatalogoPlayerService {
     }
   }
 
-  public getCatalog(unit?: number): ReferenciaSenaData[] {
+  public getCatalog(unit?: number): Nivel[] {
     return unit === undefined
       ? this.catalogo
       : this.catalogo.filter((s) => s.unidad_tematica === unit);
   }
 
-  public selectUnit(unit: number): ReferenciaSenaData[] {
-    this.pause();
-    this.selectedSena = null;
-    this.currentFrameIndex = 0;
-    this.playbackTimeMs = 0;
+  public selectUnit(unit: number): Nivel[] {
+    this.limpiarSeleccion();
     const references = this.getCatalog(unit);
     if (references.length) this.selectSena(references[0].id);
     return references;
+  }
+
+  public limpiarSeleccion(): void {
+    this.pause();
+    this.selectedSena = null;
+    this.lastPreview = undefined;
+    this.nivel = null;
+    this.currentFrameIndex = 0;
+    this.playbackTimeMs = 0;
   }
 
   public getIsLoaded(): boolean {
     return this.isLoaded;
   }
 
-  public isDemo(sena: ReferenciaSenaData): boolean {
-    return !!this.mapFrameToLandmarks(sena.frames[this.getSegmentBounds(sena)[0]]).isDemo;
+  public isDemo(sena: Nivel): boolean {
+    return (
+      'frames' in sena &&
+      !!this.mapFrameToLandmarks(sena.frames[this.getSegmentBounds(sena)[0]]).isDemo
+    );
   }
 
-  public getSelectedSena(): ReferenciaSenaData | null {
+  public getSelectedSena(): Guia | null {
     return this.selectedSena;
   }
 
-  public selectSena(id: string): ReferenciaSenaData | null {
+  public manoParaEncuadre(preferencia: string) {
+    const guia = this.selectedSena;
+    if (
+      guia?.permite_alternancia_manual &&
+      guia.mano_dominante !== 'ambas' &&
+      (preferencia === 'izquierda' || preferencia === 'derecha')
+    )
+      return preferencia;
+    return guia?.mano_dominante;
+  }
+
+  public getNivel() {
+    return this.nivel;
+  }
+
+  public async cargarGuia() {
+    const nivel = this.nivel;
+    if (!nivel || 'frames' in nivel || this.selectedSena) return;
+    const plantilla = await this.api.plantilla(nivel.id, AbortSignal.timeout(10000));
+    if (this.nivel !== nivel) return;
+    const { frames, segmentacion, ancho, alto } = plantilla.captura;
+    const last = frames.length - 1;
+    this.selectedSena = {
+      id: nivel.id,
+      glosa: nivel.glosa,
+      mano_dominante: plantilla.mano_dominante,
+      permite_alternancia_manual: plantilla.permite_alternancia_manual,
+      frames: frames.map((f) => ({ ...f, image_aspect: f.image_aspect ?? ancho / alto })),
+      segmentacion: segmentacion ?? { frame_inicio_sena: 0, frame_fin_sena: last },
+      metadatos_grabacion: {
+        fps: (last * 1000) / (frames[last].timestamp_ms - frames[0].timestamp_ms),
+      },
+    };
+    this.seekFrame(this.selectedSena.segmentacion.frame_inicio_sena);
+    this.lastTickTime = performance.now();
+  }
+
+  public selectSena(id: string): Nivel | null {
     const sena = this.catalogo.find((s) => s.id === id);
     if (sena) {
+      this.nivel = sena;
+      if (!('frames' in sena)) {
+        this.isPlaying = false;
+        this.selectedSena = null;
+        this.lastPreview = undefined;
+        return sena;
+      }
       this.selectedSena = sena;
       this.currentFrameIndex = this.getSegmentBounds(sena)[0];
       this.playbackTimeMs = sena.frames[this.currentFrameIndex].timestamp_ms;
@@ -202,8 +311,18 @@ export class CatalogoPlayerService {
       frames[this.currentFrameIndex + 1].timestamp_ms <= this.playbackTimeMs
     )
       this.currentFrameIndex++;
+    const cached = this.lastPreview;
+    if (cached?.guide === this.selectedSena && cached.time === this.playbackTimeMs) {
+      return {
+        landmarks: cached.landmarks,
+        frameIndex: this.currentFrameIndex,
+        totalFrames,
+        hasLooped,
+      };
+    }
     const currentFrame = frames[this.currentFrameIndex];
-    const landmarks = this.mapFrameToLandmarks(currentFrame);
+    const preview = this.previewFrames(this.selectedSena);
+    const landmarks = { ...preview[this.currentFrameIndex] };
     const next = frames[Math.min(end, this.currentFrameIndex + 1)];
     const span = next.timestamp_ms - currentFrame.timestamp_ms;
     if (span > 0) {
@@ -211,19 +330,15 @@ export class CatalogoPlayerService {
         1,
         Math.max(0, (this.playbackTimeMs - currentFrame.timestamp_ms) / span)
       );
-      const following = this.mapFrameToLandmarks(next);
+      const following = preview[Math.min(end, this.currentFrameIndex + 1)];
       for (const key of ['pose', 'poseWorld', 'rightHand', 'leftHand'] as const) {
         const points = landmarks[key],
           nextPoints = following[key];
         if (points && nextPoints && points.length === nextPoints.length)
-          landmarks[key] = points.map((p, i) => ({
-            x: p.x + (nextPoints[i].x - p.x) * alpha,
-            y: p.y + (nextPoints[i].y - p.y) * alpha,
-            z: (p.z ?? 0) + ((nextPoints[i].z ?? 0) - (p.z ?? 0)) * alpha,
-            visibility: Math.min(p.visibility ?? 1, nextPoints[i].visibility ?? 1),
-          }));
+          landmarks[key] = interpolatePoints(points, nextPoints, alpha);
       }
       if (landmarks.blendshapes && following.blendshapes) {
+        landmarks.blendshapes = { ...landmarks.blendshapes };
         for (const key of new Set([
           ...Object.keys(landmarks.blendshapes),
           ...Object.keys(following.blendshapes),
@@ -233,6 +348,7 @@ export class CatalogoPlayerService {
         }
       }
       if (landmarks.vrmPoseOverride && following.vrmPoseOverride) {
+        landmarks.vrmPoseOverride = { ...landmarks.vrmPoseOverride };
         for (const [name, q] of Object.entries(landmarks.vrmPoseOverride)) {
           const after = following.vrmPoseOverride[name];
           if (after)
@@ -244,6 +360,7 @@ export class CatalogoPlayerService {
       }
     }
 
+    this.lastPreview = { guide: this.selectedSena, time: this.playbackTimeMs, landmarks };
     return {
       landmarks,
       frameIndex: this.currentFrameIndex,
@@ -252,10 +369,41 @@ export class CatalogoPlayerService {
     };
   }
 
+  private previewFrames(guide: Guia) {
+    const cached = this.previews.get(guide);
+    if (cached) return cached;
+    const preview = guide.frames.map((f) => this.mapFrameToLandmarks(f));
+    const [start, end] = this.getSegmentBounds(guide);
+    // Interpolate brief internal tracking gaps for playback only. Never extend beyond evidence.
+    for (const side of ['leftHand', 'rightHand'] as const) {
+      let last = -1;
+      for (let i = start; i <= end; i++) {
+        const hand = preview[i][side];
+        if (hand?.length !== 21) continue;
+        if (last >= 0 && i > last + 1) {
+          const t0 = guide.frames[last].timestamp_ms;
+          const span = guide.frames[i].timestamp_ms - t0;
+          if (span <= 250) {
+            for (let j = last + 1; j < i; j++) {
+              preview[j][side] = interpolatePoints(
+                preview[last][side]!,
+                hand,
+                (guide.frames[j].timestamp_ms - t0) / span
+              );
+            }
+          }
+        }
+        last = i;
+      }
+    }
+    this.previews.set(guide, preview);
+    return preview;
+  }
+
   /**
    * Mapea un FrameCapturaSchema a HolisticFrameLandmarks para el solver y renderer.
    */
-  private getSegmentBounds(sena: ReferenciaSenaData): [number, number] {
+  private getSegmentBounds(sena: Guia): [number, number] {
     const last = sena.frames.length - 1;
     const start = Math.max(0, Math.min(last, Math.trunc(sena.segmentacion.frame_inicio_sena) || 0));
     const end = Math.max(start, Math.min(last, Math.trunc(sena.segmentacion.frame_fin_sena) || 0));

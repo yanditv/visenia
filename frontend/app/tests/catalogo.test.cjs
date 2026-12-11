@@ -51,8 +51,11 @@ test('cambio de velocidad y pausa conservan el tiempo transcurrido', (t) => {
   assert.ok(Math.abs(c.update(200).landmarks.pose[0].x - 1.6) < 1e-9);
   now(300);
   c.pause();
-  const held = c.update(10000).landmarks.pose[0].x;
-  assert.ok(Math.abs(held - 1.8) < 1e-9);
+  const held = c.update(10000).landmarks;
+  assert.ok(Math.abs(held.pose[0].x - 1.8) < 1e-9);
+  assert.equal(c.update(11000).landmarks, held);
+  c.seekFrame(2);
+  assert.notEqual(c.update(12000).landmarks, held);
 });
 test('seek no acumula tiempo anterior y el bucle conserva el sobrante', (t) => {
   const { c, now } = player(t);
@@ -228,6 +231,7 @@ test('el catálogo prioriza publicaciones y recupera la última copia válida si
   const stored = new Map();
   t.mock.method(global, 'fetch', async (url) => {
     if (!online) throw new TypeError('sin red');
+    if (url.endsWith('/catalogo')) return Response.json({ referencias: {} });
     return Response.json(url === '/api/v1/lsec/referencias' ? active : references);
   });
   const previous = global.caches;
@@ -245,10 +249,79 @@ test('el catálogo prioriza publicaciones y recupera la última copia válida si
   let active = [references[1]];
   const service = new CatalogoPlayerService();
   assert.deepEqual(await service.loadCatalog(), active);
+  const valid = active;
+  active = [{ id: 'ref-incompleta' }];
+  assert.deepEqual(await service.loadCatalog(), valid);
   online = false;
-  assert.deepEqual(await service.loadCatalog(), active);
+  assert.deepEqual(await service.loadCatalog(), valid);
   online = true;
   active = [];
   assert.deepEqual(await service.loadCatalog(), references);
   assert.deepEqual(await stored.get('/api/v1/lsec/referencias').json(), []);
+});
+
+test('un índice experimental válido sigue disponible si las dos listas de reproducción fallan', async (t) => {
+  const nivel = { id: 'ref-azul', glosa: 'AZUL', unidad_tematica: 3, estado: 'experimental' };
+  t.mock.method(global, 'fetch', async (url) =>
+    url.endsWith('/catalogo')
+      ? Response.json({ referencias: [nivel] })
+      : new Response('<html>Sin datos</html>')
+  );
+  const service = new CatalogoPlayerService();
+  assert.deepEqual(await service.loadCatalog(), [nivel]);
+  assert.equal(service.getIsLoaded(), true);
+});
+
+test('los niveles experimentales cargan la guía elegida sin sustituir una selección posterior', async (t) => {
+  const niveles = ['hola', 'azul'].map((glosa, i) => ({
+    id: 'ref-' + glosa, glosa: glosa.toUpperCase(), unidad_tematica: i + 1, estado: 'experimental',
+  }));
+  let soltar;
+  t.mock.method(global, 'fetch', async (url) => {
+    if (url.endsWith('/catalogo')) return Response.json({ referencias: niveles });
+    if (url.endsWith('/referencias')) return Response.json([]);
+    if (url.endsWith('/referencias-v1.json')) return Response.json(references);
+    if (url.endsWith('ref-hola')) await new Promise((resolve) => { soltar = resolve; });
+    return Response.json({ captura: { frames: references[0].frames, ancho: 640, alto: 480 } });
+  });
+  const service = new CatalogoPlayerService();
+  await service.loadCatalog();
+  assert.equal(service.getCatalog(1).length, 1);
+  assert.equal(service.selectSena('ref-hola').estado, 'experimental');
+  const primera = service.cargarGuia();
+  service.selectSena('ref-azul');
+  await service.cargarGuia();
+  soltar();
+  await primera;
+  assert.equal(service.getSelectedSena().id, 'ref-azul');
+  assert.equal(service.getSelectedSena().frames.length, references[0].frames.length);
+});
+
+test('la mano preferida solo cambia el encuadre de referencias alternables de una mano', async (t) => {
+  const publicadas = references.map((r, i) => ({ ...r, mano_dominante: i === 2 ? 'ambas' : 'derecha' }));
+  t.mock.method(global, 'fetch', async (url) => Response.json(url.endsWith('/catalogo')
+    ? { referencias: publicadas.map((r, i) => ({ id: r.id, estado: 'publicada', permite_alternancia_manual: i !== 1 })) }
+    : publicadas));
+  const service = new CatalogoPlayerService();
+  await service.loadCatalog();
+  for (const [i, esperada] of ['izquierda', 'derecha', 'ambas'].entries()) {
+    service.selectSena(publicadas[i].id);
+    assert.equal(service.manoParaEncuadre('izquierda'), esperada);
+  }
+});
+
+test('la guía interpola un corte breve de mano y respeta los huecos largos', () => {
+  const c = new CatalogoPlayerService();
+  const hand = x => Array.from({length:21}, (_,i)=>({x:x+i*0.001,y:0.5,z:0}));
+  const frames = [0,100,200,400,650].map((timestamp_ms,frame_idx) => ({timestamp_ms,frame_idx}));
+  frames[0].mano_derecha=hand(0.1);
+  frames[2].mano_derecha=hand(0.3);
+  frames[4].mano_derecha=hand(0.6);
+  c.catalogo = [{...references[0],frames,segmentacion:{frame_inicio_sena:0,frame_fin_sena:4}}];
+  c.selectSena(c.catalogo[0].id);
+  c.seekFrame(1);
+  assert.ok(Math.abs(c.update(performance.now()).landmarks.rightHand[0].x-0.2)<1e-6);
+  assert.equal(frames[1].mano_derecha,undefined);
+  c.seekFrame(3);
+  assert.equal(c.update(performance.now()).landmarks.rightHand,undefined);
 });

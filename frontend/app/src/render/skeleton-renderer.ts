@@ -6,7 +6,7 @@
  * - Contorno facial (cejas, ojos, labios) para expresión prosoponémica
  */
 
-import type { Zona } from '../../../../frontend-contract/visena-lsec.types';
+import type { Zona } from '../../../../contracts/typescript/visena-lsec.types';
 
 export interface LandmarkPoint {
   x: number; // Normalizado 0.0 a 1.0 (o metros en pose_world)
@@ -94,6 +94,16 @@ export class SkeletonRenderer {
 
   public clear(): void {
     this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+  }
+
+  public drawTrackingArea(): void {
+    const { width, height } = this.canvas;
+    this.ctx.save();
+    this.ctx.strokeStyle = '#c5c4c9';
+    this.ctx.lineWidth = 2;
+    this.ctx.setLineDash([8, 10]);
+    this.ctx.strokeRect(0.05 * width, 0.05 * height, 0.9 * width, 0.9 * height);
+    this.ctx.restore();
   }
 
   public render(landmarks: HolisticFrameLandmarks, colores?: ReadonlyMap<Zona, string>): void {
@@ -262,7 +272,7 @@ export class SkeletonRenderer {
     this.ctx.restore();
   }
 
-  public generateSyntheticPose(timestamp: number): HolisticFrameLandmarks {
+  public static generateSyntheticPose(timestamp: number): HolisticFrameLandmarks {
     const t = timestamp / 1000;
     const wave = Math.sin(t * 3) * 0.08;
 

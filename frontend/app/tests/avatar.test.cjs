@@ -2,7 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const THREE = require('three');
 const load = require('./load-ts.cjs');
-const { VrmAvatarViewer } = load('src/avatar/vrm-loader-spike.ts');
+const { VrmAvatarViewer } = load('src/avatar/vrm-avatar-viewer.ts');
 const { VisionService } = load('src/vision/vision-service.ts');
 
 function rig() {
@@ -48,6 +48,58 @@ test('salir y volver al avatar conserva un solo bucle de animación', (t) => {
   assert.equal(scheduled.size, 0);
   v.start();
   assert.equal(scheduled.size, 1);
+  v.stop();
+});
+
+test('la guía pausada conserva el cuadro y se redibuja al cambiar pose o tamaño', (t) => {
+  let scheduled;
+  global.requestAnimationFrame = (callback) => {
+    scheduled = callback;
+    return 1;
+  };
+  global.cancelAnimationFrame = () => {};
+  t.after(() => {
+    delete global.requestAnimationFrame;
+    delete global.cancelAnimationFrame;
+  });
+  const { v } = rig();
+  v.camera = new THREE.PerspectiveCamera(32, 1, 0.1, 20);
+  v.clock = { start() {}, getDelta: () => 1 / 60 };
+  v.currentVrm.update = () => {};
+  let draws = 0;
+  let resizes = 0;
+  let pixelRatio = 1;
+  v.renderer = {
+    render() {
+      draws++;
+    },
+    setPixelRatio(value) {
+      pixelRatio = value;
+    },
+    setSize() {
+      resizes++;
+    },
+  };
+  const frame = { pose: pose() };
+  v.updatePose(frame, false);
+  v.start();
+  v.updatePose(frame, false);
+  scheduled();
+  assert.equal(draws, 1);
+  v.updatePose({ pose: pose() }, false);
+  scheduled();
+  assert.equal(draws, 2);
+  v.resize(1920, 1080);
+  v.resize(1920, 1080);
+  scheduled();
+  scheduled();
+  assert.equal(resizes, 1);
+  assert.ok(1920 * 1080 * pixelRatio ** 2 <= 1_000_001);
+  assert.equal(draws, 3);
+  v.updatePose(frame);
+  scheduled();
+  scheduled();
+  assert.equal(draws, 5);
   v.stop();
 });
 function pose() {
@@ -132,14 +184,14 @@ test('al retirar un override vuelve el solver y al perder tracking se libera la 
 test('encuadre de cámara incluye manos altas y laterales en panel estrecho', () => {
   const { v } = rig();
   v.camera = new THREE.PerspectiveCamera(32, 1, 0.1, 20);
-  v.renderer = { setSize() {} };
+  v.renderer = { setSize() {}, setPixelRatio() {} };
   for (const aspect of [0.6, 1, 1.8]) {
     v.resize(aspect * 600, 600);
     v.camera.updateMatrixWorld(true);
     for (const p of [
-      [-0.95, 1.3, 0],
-      [0.95, 1.3, 0],
-      [0, 1.95, 0],
+      [-0.74, 1.3, 0.07],
+      [0.74, 1.3, 0.07],
+      [0, 1.90, 0.07],
     ]) {
       const ndc = new THREE.Vector3(...p).project(v.camera);
       assert.ok(Math.abs(ndc.x) < 1 && Math.abs(ndc.y) < 1);
@@ -238,6 +290,16 @@ test('encuadre no es válido sin rostro y ambas manos durante un segundo', () =>
   const r = v.detect({ readyState: 2 }, 2000);
   assert.equal(r.encuadreValido, false);
 });
+test('una mano derecha basta para el encuadre de UNO y ambas siguen siendo necesarias en una seña bimanual', () => {
+  const v = detector([hand(0.2)]);
+  v.faceLandmarker = {
+    detectForVideo: () => ({ faceLandmarks: [Array.from({ length: 478 }, () => point(0.5, 0.4))] }),
+  };
+  const video = { readyState: 2, videoWidth: 640, videoHeight: 480 };
+  for (let t = 0; t <= 1000; t += 100) v.detect(video, t, 'derecha');
+  assert.equal(v.detect(video, 1100, 'derecha').encuadreValido, true);
+  assert.equal(v.detect(video, 1200, 'ambas').encuadreValido, false);
+});
 test('el encuadre requiere un segundo continuo y reinicia al interrumpir el vídeo', () => {
   const v = detector([hand(0.2), hand(0.8)]);
   v.faceLandmarker = {
@@ -252,6 +314,24 @@ test('el encuadre requiere un segundo continuo y reinicia al interrumpir el víd
   v.detect({ ...video, readyState: 0 }, 1150);
   assert.equal(v.detect(video, 1200).encuadreValido, false);
   assert.equal(v.detect(video, 5000).encuadreValido, false);
+});
+
+test('un dedo recortado identifica la mano y reinicia el segundo de encuadre', () => {
+  const derecha = hand(0.2), izquierda = hand(0.8);
+  const v = detector([derecha, izquierda]);
+  v.faceLandmarker = {
+    detectForVideo: () => ({ faceLandmarks: [Array.from({ length: 478 }, () => point(0.5, 0.4))] }),
+  };
+  const video = { readyState: 2 };
+  for (let t = 0; t <= 1000; t += 100) v.detect(video, t);
+  derecha[8].x = -0.01;
+  const recorte = v.detect(video, 1100);
+  assert.equal(recorte.encuadreValido, false);
+  assert.match(recorte.indicacion, /mano derecha/);
+  derecha[8].x = 0.2;
+  assert.equal(v.detect(video, 1200).encuadreValido, false);
+  for (let t = 1300; t < 2200; t += 100) v.detect(video, t);
+  assert.equal(v.detect(video, 2200).encuadreValido, true);
 });
 test('la respuesta del brazo depende del tiempo y conserva su velocidad a 30 y 120 fps', (t) => {
   let scheduled;
@@ -280,7 +360,7 @@ test('la respuesta del brazo depende del tiempo y conserva su velocidad a 30 y 1
 });
 test('la simulación y su pose métrica conservan la misma dirección vertical', () => {
   const { SkeletonRenderer } = load('src/render/skeleton-renderer.ts');
-  const frame = Object.create(SkeletonRenderer.prototype).generateSyntheticPose(0);
+  const frame = SkeletonRenderer.generateSyntheticPose(0);
   const imageDirection = frame.pose[13].y - frame.pose[11].y;
   const worldDirection = frame.poseWorld[13].y - frame.poseWorld[11].y;
   assert.ok(imageDirection * worldDirection > 0);

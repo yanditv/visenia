@@ -1,0 +1,2099 @@
+{
+  "fase": 4,
+  "fecha_local": "2026-12-09",
+  "estado": "Piloto. Evaluación lingüística independiente pendiente.",
+  "comparacion_rendimiento": {
+    "entorno": {
+      "chrome": "158.0.8127.108",
+      "gpu": "ANGLE (Intel, Intel(R) UHD Graphics 630 (0x00003E9B) Direct3D11 vs_5_0 ps_5_0, D3D11-26.20.100.7323)",
+      "entrada": [
+        640,
+        480
+      ],
+      "hardwareConcurrency": 12,
+      "modo": "libre"
+    },
+    "orden": [
+      2,
+      3,
+      4,
+      4,
+      3,
+      2
+    ],
+    "por_fase": {
+      "fase2": {
+        "fps_efectivos": {
+          "n": 4,
+          "p50": 13.213,
+          "p95": 14.768
+        },
+        "temporizadores_ms": {
+          "workerMs": {
+            "n": 325,
+            "p50": 66.5,
+            "p95": 111.96
+          },
+          "idaMs": {
+            "n": 325,
+            "p50": 0.0,
+            "p95": 0.1
+          },
+          "vueltaMs": {
+            "n": 325,
+            "p50": 0.3,
+            "p95": 0.7
+          },
+          "httpMs": {
+            "n": 14,
+            "p50": 40.8,
+            "p95": 101.765
+          },
+          "cambioVisibleMs": {
+            "n": 10,
+            "p50": 147.35,
+            "p95": 189.845
+          }
+        },
+        "etapas": {
+          "pose": {
+            "llamadas": 327,
+            "total_ms": 18305.7,
+            "media_ms": 55.981
+          },
+          "hand": {
+            "llamadas": 327,
+            "total_ms": 15431.1,
+            "media_ms": 47.19
+          },
+          "face": {
+            "llamadas": 164,
+            "total_ms": 6350.8,
+            "media_ms": 38.724
+          },
+          "renderAvatar": {
+            "llamadas": 2646,
+            "total_ms": 3901.3,
+            "media_ms": 1.474
+          },
+          "poseAvatar": {
+            "llamadas": 1418,
+            "total_ms": 116.1,
+            "media_ms": 0.082
+          },
+          "esqueleto": {
+            "llamadas": 182,
+            "total_ms": 11.3,
+            "media_ms": 0.062
+          }
+        },
+        "pasadas": [
+          {
+            "segundos": 29.717,
+            "cpu_segundos_por_tipo": {
+              "browser": 1.639,
+              "renderer": 8.539,
+              "GPU": 17.835,
+              "network.mojom.NetworkService": 0.238,
+              "storage.mojom.StorageService": 0.002,
+              "video_capture.mojom.VideoCaptureService": 0.598,
+              "chrome.mojom.UtilWin": 0.054
+            },
+            "heap_bytes_tras_toma": [
+              17197557,
+              17429602
+            ],
+            "tomas": [
+              {
+                "fps": 12.016257289273723,
+                "cuadros": 69,
+                "decision": "ref-hola",
+                "estado": "experimental",
+                "puntajeVisible": false,
+                "motor": "lsec-dtw-4/vecino/3da0569c2ba87917",
+                "liberada": true
+              },
+              {
+                "fps": 15.02870651806822,
+                "cuadros": 90,
+                "decision": "ref-hola",
+                "estado": "experimental",
+                "puntajeVisible": false,
+                "motor": "lsec-dtw-4/vecino/3da0569c2ba87917",
+                "liberada": true
+              }
+            ],
+            "errores": [],
+            "estados_observados": {
+              "espera": 6,
+              "manos": 5,
+              "preparado": 5,
+              "en_curso": 2,
+              "analizando": 10,
+              "completada": 2,
+              "reconocida": 2
+            }
+          },
+          {
+            "segundos": 29.294,
+            "cpu_segundos_por_tipo": {
+              "browser": 1.497,
+              "renderer": 7.238,
+              "GPU": 16.538,
+              "network.mojom.NetworkService": 0.228,
+              "storage.mojom.StorageService": 0.002,
+              "video_capture.mojom.VideoCaptureService": 0.514
+            },
+            "heap_bytes_tras_toma": [
+              17958921,
+              18679442
+            ],
+            "tomas": [
+              {
+                "fps": 13.291904022095633,
+                "cuadros": 78,
+                "decision": "ref-hola",
+                "estado": "experimental",
+                "puntajeVisible": false,
+                "motor": "lsec-dtw-4/vecino/3da0569c2ba87917",
+                "liberada": true
+              },
+              {
+                "fps": 13.133524162316888,
+                "cuadros": 79,
+                "decision": "ref-hola",
+                "estado": "experimental",
+                "puntajeVisible": false,
+                "motor": "lsec-dtw-4/vecino/3da0569c2ba87917",
+                "liberada": true
+              }
+            ],
+            "errores": [],
+            "estados_observados": {
+              "espera": 6,
+              "manos": 5,
+              "preparado": 5,
+              "en_curso": 2,
+              "analizando": 8,
+              "completada": 2,
+              "reconocida": 2,
+              "posible": 1
+            }
+          }
+        ]
+      },
+      "fase3": {
+        "fps_efectivos": {
+          "n": 4,
+          "p50": 14.06,
+          "p95": 14.87
+        },
+        "temporizadores_ms": {
+          "workerMs": {
+            "n": 341,
+            "p50": 60.5,
+            "p95": 108.4
+          },
+          "idaMs": {
+            "n": 341,
+            "p50": 0.0,
+            "p95": 0.2
+          },
+          "vueltaMs": {
+            "n": 341,
+            "p50": 0.2,
+            "p95": 0.5
+          },
+          "httpMs": {
+            "n": 15,
+            "p50": 32.5,
+            "p95": 59.82
+          },
+          "cambioVisibleMs": {
+            "n": 11,
+            "p50": 147.6,
+            "p95": 193.0
+          }
+        },
+        "etapas": {
+          "pose": {
+            "llamadas": 343,
+            "total_ms": 18180.1,
+            "media_ms": 53.003
+          },
+          "hand": {
+            "llamadas": 343,
+            "total_ms": 15432.7,
+            "media_ms": 44.993
+          },
+          "face": {
+            "llamadas": 166,
+            "total_ms": 6258.6,
+            "media_ms": 37.702
+          },
+          "renderAvatar": {
+            "llamadas": 2647,
+            "total_ms": 3895.5,
+            "media_ms": 1.472
+          },
+          "poseAvatar": {
+            "llamadas": 1414,
+            "total_ms": 115.0,
+            "media_ms": 0.081
+          },
+          "esqueleto": {
+            "llamadas": 183,
+            "total_ms": 11.4,
+            "media_ms": 0.062
+          }
+        },
+        "pasadas": [
+          {
+            "segundos": 29.841,
+            "cpu_segundos_por_tipo": {
+              "browser": 1.676,
+              "renderer": 8.498,
+              "GPU": 17.66,
+              "network.mojom.NetworkService": 0.259,
+              "storage.mojom.StorageService": 0.002,
+              "video_capture.mojom.VideoCaptureService": 0.576,
+              "chrome.mojom.UtilWin": 0.042
+            },
+            "heap_bytes_tras_toma": [
+              17960937,
+              19817889
+            ],
+            "tomas": [
+              {
+                "fps": 14.90966497105771,
+                "cuadros": 86,
+                "decision": "ref-hola",
+                "estado": "experimental",
+                "puntajeVisible": false,
+                "motor": "lsec-dtw-4/vecino/3da0569c2ba87917",
+                "liberada": true
+              },
+              {
+                "fps": 14.645072363886975,
+                "cuadros": 86,
+                "decision": "ref-hola",
+                "estado": "experimental",
+                "puntajeVisible": false,
+                "motor": "lsec-dtw-4/vecino/3da0569c2ba87917",
+                "liberada": true
+              }
+            ],
+            "errores": [],
+            "estados_observados": {
+              "espera": 6,
+              "manos": 5,
+              "preparado": 5,
+              "analizando": 8,
+              "posible": 2,
+              "completada": 2,
+              "reconocida": 2,
+              "en_curso": 1
+            }
+          },
+          {
+            "segundos": 29.426,
+            "cpu_segundos_por_tipo": {
+              "browser": 1.465,
+              "renderer": 7.33,
+              "GPU": 16.435,
+              "network.mojom.NetworkService": 0.237,
+              "storage.mojom.StorageService": 0.002,
+              "video_capture.mojom.VideoCaptureService": 0.522
+            },
+            "heap_bytes_tras_toma": [
+              18121335,
+              17703810
+            ],
+            "tomas": [
+              {
+                "fps": 13.44595759351836,
+                "cuadros": 79,
+                "decision": "ref-hola",
+                "estado": "experimental",
+                "puntajeVisible": false,
+                "motor": "lsec-dtw-4/vecino/3da0569c2ba87917",
+                "liberada": true
+              },
+              {
+                "fps": 13.4748189321206,
+                "cuadros": 81,
+                "decision": "ref-hola",
+                "estado": "experimental",
+                "puntajeVisible": false,
+                "motor": "lsec-dtw-4/vecino/3da0569c2ba87917",
+                "liberada": true
+              }
+            ],
+            "errores": [],
+            "estados_observados": {
+              "espera": 6,
+              "manos": 5,
+              "preparado": 4,
+              "en_curso": 3,
+              "analizando": 8,
+              "completada": 2,
+              "reconocida": 2,
+              "posible": 1
+            }
+          }
+        ]
+      },
+      "fase4": {
+        "fps_efectivos": {
+          "n": 4,
+          "p50": 19.301,
+          "p95": 19.627
+        },
+        "temporizadores_ms": {
+          "workerMs": {
+            "n": 468,
+            "p50": 37.35,
+            "p95": 81.695
+          },
+          "idaMs": {
+            "n": 468,
+            "p50": 0.1,
+            "p95": 0.3
+          },
+          "vueltaMs": {
+            "n": 468,
+            "p50": 0.2,
+            "p95": 0.4
+          },
+          "httpMs": {
+            "n": 20,
+            "p50": 33.15,
+            "p95": 55.035
+          },
+          "cambioVisibleMs": {
+            "n": 16,
+            "p50": 122.65,
+            "p95": 135.75
+          }
+        },
+        "etapas": {
+          "hand": {
+            "llamadas": 470,
+            "total_ms": 26169.0,
+            "media_ms": 55.679
+          },
+          "face": {
+            "llamadas": 186,
+            "total_ms": 7045.1,
+            "media_ms": 37.877
+          },
+          "poseParalela": {
+            "llamadas": 468,
+            "total_ms": 17027.9,
+            "media_ms": 36.384
+          },
+          "coordenadasYEncuadre": {
+            "llamadas": 468,
+            "total_ms": 162.8,
+            "media_ms": 0.348
+          },
+          "renderAvatar": {
+            "llamadas": 1329,
+            "total_ms": 3326.2,
+            "media_ms": 2.503
+          },
+          "poseAvatar": {
+            "llamadas": 713,
+            "total_ms": 65.6,
+            "media_ms": 0.092
+          },
+          "esqueleto": {
+            "llamadas": 239,
+            "total_ms": 21.4,
+            "media_ms": 0.09
+          }
+        },
+        "pasadas": [
+          {
+            "segundos": 27.662,
+            "cpu_segundos_por_tipo": {
+              "browser": 1.572,
+              "renderer": 14.447,
+              "GPU": 13.549,
+              "network.mojom.NetworkService": 0.229,
+              "storage.mojom.StorageService": 0.002,
+              "video_capture.mojom.VideoCaptureService": 0.513
+            },
+            "heap_bytes_tras_toma": [
+              18478900,
+              18547447
+            ],
+            "tomas": [
+              {
+                "fps": 19.60455764075067,
+                "cuadros": 118,
+                "decision": "ref-hola",
+                "estado": "experimental",
+                "puntajeVisible": false,
+                "motor": "lsec-dtw-4/vecino/3da0569c2ba87917",
+                "liberada": true
+              },
+              {
+                "fps": 19.630872483221477,
+                "cuadros": 118,
+                "decision": "ref-hola",
+                "estado": "experimental",
+                "puntajeVisible": false,
+                "motor": "lsec-dtw-4/vecino/3da0569c2ba87917",
+                "liberada": true
+              }
+            ],
+            "errores": [],
+            "estados_observados": {
+              "espera": 6,
+              "manos": 4,
+              "preparado": 4,
+              "analizando": 8,
+              "posible": 4,
+              "completada": 2,
+              "reconocida": 2
+            }
+          },
+          {
+            "segundos": 26.752,
+            "cpu_segundos_por_tipo": {
+              "browser": 1.515,
+              "renderer": 13.883,
+              "GPU": 12.811,
+              "network.mojom.NetworkService": 0.231,
+              "storage.mojom.StorageService": 0.002,
+              "video_capture.mojom.VideoCaptureService": 0.49
+            },
+            "heap_bytes_tras_toma": [
+              17841756,
+              17830655
+            ],
+            "tomas": [
+              {
+                "fps": 18.603857313534732,
+                "cuadros": 110,
+                "decision": "ref-hola",
+                "estado": "experimental",
+                "puntajeVisible": false,
+                "motor": "lsec-dtw-4/vecino/3da0569c2ba87917",
+                "liberada": true
+              },
+              {
+                "fps": 18.997982515131138,
+                "cuadros": 114,
+                "decision": "ref-hola",
+                "estado": "experimental",
+                "puntajeVisible": false,
+                "motor": "lsec-dtw-4/vecino/3da0569c2ba87917",
+                "liberada": true
+              }
+            ],
+            "errores": [],
+            "estados_observados": {
+              "espera": 6,
+              "manos": 5,
+              "preparado": 5,
+              "en_curso": 1,
+              "analizando": 10,
+              "posible": 3,
+              "completada": 2,
+              "reconocida": 2
+            }
+          }
+        ]
+      }
+    },
+    "protocolo": {
+      "cpu": "Intel Core i7-9750H",
+      "sistema": "Windows",
+      "ventana": [
+        1280,
+        800
+      ],
+      "fuente": "Grabación real HOLA en cámara virtual Y4M",
+      "video_sha256": "05e967eeac3d1cf2f8d22e76ccfc48a82cfa850c7d49297544b999b2451d1226",
+      "captura": "Dos tomas de seis segundos por lanzamiento. Segunda con esqueleto. Sin Service Worker. HTTP/DTW compartido. Cronómetros de navegador, percentiles lineales sobre las observaciones de cada fase.",
+      "alcance_cpu": "Deltas de tiempo CPU de los procesos vivos al final de cada pasada; para procesos nuevos se usa el acumulado. El tipo GPU expresa CPU del proceso gráfico.",
+      "alcance_etapas": "Medias por invocación, incluidas primeras llamadas de compilación de grafos. Las etapas pueden solaparse.",
+      "alcance_visual": "Desde el último envío al worker asociado a la consulta hasta el segundo requestAnimationFrame tras la mutación del feedback. Solo mutaciones correlacionadas con respuesta. No mide exposición ni escaneo de pantalla."
+    },
+    "compilaciones_sha256": {
+      "fase2": {
+        "index.html": "b401704490662b98aa9bc3253297268342d251cbf2a222df884bc47439e0f117",
+        "assets/index-CKY5NoJU.css": "32689d750363300c09737c5514e3e8f5e1f8eefbf291066b3655b9edb863aa15",
+        "assets/index-CoNXNPbh.js": "e706f6209b2978bebc1358002765c60b92e757bdad04dd64d74cf6e243af3cdc",
+        "assets/vision-runner-CYgpk5j_.js": "deeaaecc385a1185254bc6d1e2fa622550a2064f51646a2fffa2e93b70d44592",
+        "assets/vision-service-CjQg3w-M.js": "8824528e6587ba724968bcd3ee667e986301cbeab9f6cec13733cf1a8d422f2b",
+        "assets/vision-worker-CZsQ_3-i.js": "cb4c03823583c6e7961dea9f08cb1e8deb47d10e0565c937f160851d8138afe6",
+        "assets/vrm-avatar-viewer-Xfl4FkvS.js": "4df1cb9745565393ab6c95c453ec5d4cce25410e1ee6987002cc40923d3753cf"
+      },
+      "fase3": {
+        "index.html": "837c774167c2a013c0e13a8f346e670f5671178efaefab88ef9ca63f4dc5110d",
+        "assets/index-CBsLFxLJ.js": "8f8ad05beac2afb148912f247a1588720010eb2671033ac20b1a643425c5ef7d",
+        "assets/index-D2m9x0st.css": "feacedc63519b8fa9df80b0d13fdf421c2b41004f5431cc384e7b0a7ca65c194",
+        "assets/vision-runner-DXFMuce_.js": "c4e93f9b49a6355454495142cf49675d4f13915bfb7866cd05c579ae0bf46987",
+        "assets/vision-service-CjQg3w-M.js": "8824528e6587ba724968bcd3ee667e986301cbeab9f6cec13733cf1a8d422f2b",
+        "assets/vision-worker-CZsQ_3-i.js": "cb4c03823583c6e7961dea9f08cb1e8deb47d10e0565c937f160851d8138afe6",
+        "assets/vrm-avatar-viewer-C0PZsBqM.js": "df774218f98049c0dac495385b3bab88c505961cad4c448d7cd9c86386dd65ec"
+      },
+      "fase4": {
+        "index.html": "1428f8676662399344dc950f8c1b49a0d9e6fee7ee62e75a6611a9047a0352b0",
+        "assets/index-CGr9YzeW.js": "7e29e7358a7f09343eef9b1d852930b0ae878397d0d1dd11647aef155817cc73",
+        "assets/index-D2m9x0st.css": "feacedc63519b8fa9df80b0d13fdf421c2b41004f5431cc384e7b0a7ca65c194",
+        "assets/pose-worker-BmTEhk2-.js": "a57165a54f80421e62447f400ed0a83f0e9db2d0bb52b21f21893689b6a35fb0",
+        "assets/vision-runner-CsxNQ6eI.js": "7b0914841acfc7ed61adc38762b8625cd9196ccb24fcbab6a2a5999e94c8f8f9",
+        "assets/vision-service-CyHq6LlH.js": "d7a4ffcf71418a164c5f87b7174971aa93a82678a6d2aa19749accb0ecf89b34",
+        "assets/vision-worker-DPa2h7D2.js": "93b494a5c64cfa489331ab08a6339c00a4b609d4606eb358c909e20919c478b9",
+        "assets/vrm-avatar-viewer-DVpZCCq2.js": "c4c93fbd75239d134ca8e1e99c29bc01b76db760008747cb70a4a327f31c964a"
+      }
+    },
+    "fuente_fase2": "ca8e134",
+    "fuente_fase3": "e677a20 + frontend/app/tests/fixtures/perfil-fase3.patch",
+    "fase3_reconstruida_identica": true
+  },
+  "guiada": {
+    "fps_efectivos": {
+      "n": 10,
+      "p50": 18.976,
+      "p95": 19.42
+    },
+    "temporizadores_ms": {
+      "workerMs": {
+        "n": 1121,
+        "p50": 44.9,
+        "p95": 83.8
+      },
+      "idaMs": {
+        "n": 1121,
+        "p50": 0.2,
+        "p95": 0.3
+      },
+      "vueltaMs": {
+        "n": 1121,
+        "p50": 0.1,
+        "p95": 0.2
+      },
+      "httpMs": {
+        "n": 48,
+        "p50": 19.6,
+        "p95": 73.295
+      },
+      "cambioVisibleMs": {
+        "n": 20,
+        "p50": 113.3,
+        "p95": 152.075
+      }
+    },
+    "etapas": {
+      "hand": {
+        "llamadas": 1122,
+        "total_ms": 47252.5,
+        "media_ms": 42.115
+      },
+      "face": {
+        "llamadas": 447,
+        "total_ms": 11201.4,
+        "media_ms": 25.059
+      },
+      "poseParalela": {
+        "llamadas": 1121,
+        "total_ms": 44365.9,
+        "media_ms": 39.577
+      },
+      "coordenadasYEncuadre": {
+        "llamadas": 1121,
+        "total_ms": 430.1,
+        "media_ms": 0.384
+      },
+      "poseAvatar": {
+        "llamadas": 2100,
+        "total_ms": 185.3,
+        "media_ms": 0.088
+      },
+      "renderAvatar": {
+        "llamadas": 2122,
+        "total_ms": 2527.2,
+        "media_ms": 1.191
+      },
+      "esqueleto": {
+        "llamadas": 114,
+        "total_ms": 10.6,
+        "media_ms": 0.093
+      }
+    },
+    "pasadas": [
+      {
+        "segundos": 103.96,
+        "cpu_segundos_por_tipo": {
+          "browser": 2.888,
+          "renderer": 59.996,
+          "GPU": 31.056,
+          "network.mojom.NetworkService": 0.35,
+          "storage.mojom.StorageService": 0.008,
+          "video_capture.mojom.VideoCaptureService": 1.977
+        },
+        "heap_bytes_tras_toma": [
+          18205529,
+          18505269,
+          18276761,
+          18240420,
+          17470907,
+          20101554,
+          18372463,
+          17856116,
+          20010183,
+          18974414
+        ],
+        "tomas": [
+          {
+            "fps": 14.153327716933445,
+            "cuadros": 85,
+            "decision": null,
+            "estado": "sin_calibracion",
+            "puntajeVisible": false,
+            "motor": "lsec-guia-4",
+            "liberada": true
+          },
+          {
+            "fps": 18.480492813141684,
+            "cuadros": 109,
+            "decision": null,
+            "estado": "sin_calibracion",
+            "puntajeVisible": false,
+            "motor": "lsec-guia-4",
+            "liberada": true
+          },
+          {
+            "fps": 19.386378961564397,
+            "cuadros": 116,
+            "decision": null,
+            "estado": "sin_calibracion",
+            "puntajeVisible": false,
+            "motor": "lsec-guia-4",
+            "liberada": true
+          },
+          {
+            "fps": 19.129845945488405,
+            "cuadros": 114,
+            "decision": null,
+            "estado": "sin_calibracion",
+            "puntajeVisible": false,
+            "motor": "lsec-guia-4",
+            "liberada": true
+          },
+          {
+            "fps": 19.02997642303806,
+            "cuadros": 114,
+            "decision": null,
+            "estado": "sin_calibracion",
+            "puntajeVisible": false,
+            "motor": "lsec-guia-4",
+            "liberada": true
+          },
+          {
+            "fps": 19.162884518406454,
+            "cuadros": 115,
+            "decision": null,
+            "estado": "sin_calibracion",
+            "puntajeVisible": false,
+            "motor": "lsec-guia-4",
+            "liberada": true
+          },
+          {
+            "fps": 18.60307796380856,
+            "cuadros": 111,
+            "decision": null,
+            "estado": "sin_calibracion",
+            "puntajeVisible": false,
+            "motor": "lsec-guia-4",
+            "liberada": true
+          },
+          {
+            "fps": 18.922115222165907,
+            "cuadros": 113,
+            "decision": null,
+            "estado": "sin_calibracion",
+            "puntajeVisible": false,
+            "motor": "lsec-guia-4",
+            "liberada": true
+          },
+          {
+            "fps": 19.44677284157586,
+            "cuadros": 117,
+            "decision": null,
+            "estado": "sin_calibracion",
+            "puntajeVisible": false,
+            "motor": "lsec-guia-4",
+            "liberada": true
+          },
+          {
+            "fps": 17.727502954583827,
+            "cuadros": 106,
+            "decision": null,
+            "estado": "sin_calibracion",
+            "puntajeVisible": false,
+            "motor": "lsec-guia-4",
+            "liberada": true
+          }
+        ],
+        "errores": [],
+        "estados_observados": {
+          "espera": 30,
+          "manos": 21,
+          "preparado": 21,
+          "en_curso": 1,
+          "analizando": 40,
+          "completada": 20
+        }
+      }
+    ]
+  },
+  "gpu_guiada": {
+    "metodo": "CIM de Windows cada 4 segundos, proceso GPU de Chrome. Porcentaje máximo de un motor en cada muestra; dedicada y compartida en bytes.",
+    "muestras": [
+      {
+        "maxMotorPct": 2,
+        "dedicadaBytes": 0,
+        "compartidaBytes": 136056832
+      },
+      {
+        "maxMotorPct": 0,
+        "dedicadaBytes": 0,
+        "compartidaBytes": 156819456
+      },
+      {
+        "maxMotorPct": 0,
+        "dedicadaBytes": 0,
+        "compartidaBytes": 195489792
+      },
+      {
+        "maxMotorPct": 68,
+        "dedicadaBytes": 0,
+        "compartidaBytes": 198635520
+      },
+      {
+        "maxMotorPct": 0,
+        "dedicadaBytes": 0,
+        "compartidaBytes": 205189120
+      },
+      {
+        "maxMotorPct": 75,
+        "dedicadaBytes": 0,
+        "compartidaBytes": 202190848
+      },
+      {
+        "maxMotorPct": 64,
+        "dedicadaBytes": 0,
+        "compartidaBytes": 210616320
+      },
+      {
+        "maxMotorPct": 0,
+        "dedicadaBytes": 0,
+        "compartidaBytes": 214249472
+      },
+      {
+        "maxMotorPct": 80,
+        "dedicadaBytes": 0,
+        "compartidaBytes": 203378688
+      },
+      {
+        "maxMotorPct": 0,
+        "dedicadaBytes": 0,
+        "compartidaBytes": 220340224
+      },
+      {
+        "maxMotorPct": 59,
+        "dedicadaBytes": 0,
+        "compartidaBytes": 231911424
+      },
+      {
+        "maxMotorPct": 0,
+        "dedicadaBytes": 0,
+        "compartidaBytes": 225800192
+      },
+      {
+        "maxMotorPct": 80,
+        "dedicadaBytes": 0,
+        "compartidaBytes": 230604800
+      },
+      {
+        "maxMotorPct": 63,
+        "dedicadaBytes": 0,
+        "compartidaBytes": 223264768
+      },
+      {
+        "maxMotorPct": 36,
+        "dedicadaBytes": 0,
+        "compartidaBytes": 231399424
+      },
+      {
+        "maxMotorPct": 78,
+        "dedicadaBytes": 0,
+        "compartidaBytes": 210255872
+      },
+      {
+        "maxMotorPct": 0,
+        "dedicadaBytes": 0,
+        "compartidaBytes": 224894976
+      },
+      {
+        "maxMotorPct": 67,
+        "dedicadaBytes": 0,
+        "compartidaBytes": 227336192
+      },
+      {
+        "maxMotorPct": 0,
+        "dedicadaBytes": 0,
+        "compartidaBytes": 226471936
+      },
+      {
+        "maxMotorPct": 63,
+        "dedicadaBytes": 0,
+        "compartidaBytes": 223694848
+      },
+      {
+        "maxMotorPct": 56,
+        "dedicadaBytes": 0,
+        "compartidaBytes": 223338496
+      },
+      {
+        "maxMotorPct": 67,
+        "dedicadaBytes": 0,
+        "compartidaBytes": 225632256
+      },
+      {
+        "maxMotorPct": 62,
+        "dedicadaBytes": 0,
+        "compartidaBytes": 214982656
+      },
+      {
+        "maxMotorPct": 0,
+        "dedicadaBytes": 0,
+        "compartidaBytes": 223731712
+      },
+      {
+        "maxMotorPct": 76,
+        "dedicadaBytes": 0,
+        "compartidaBytes": 210878464
+      }
+    ]
+  },
+  "memoria": {
+    "heap_javascript_guiada_bytes": [
+      18205529,
+      18505269,
+      18276761,
+      18240420,
+      17470907,
+      20101554,
+      18372463,
+      17856116,
+      20010183,
+      18974414
+    ],
+    "duracion_segundos": 103.96,
+    "fuga_lenta_descartada": null,
+    "prueba_jornada_completa": null
+  },
+  "fisica_opencv": {
+    "frames": 367,
+    "fallos": 0,
+    "segundos": 12.02461460000086,
+    "dimensiones": [
+      640,
+      480
+    ],
+    "backend": "DSHOW",
+    "liberada": true,
+    "fps_adquisicion": 30.52072870593073
+  },
+  "fisica_chrome": {
+    "nombre": "USB2.0 HD UVC WebCam (13d3:56c1)",
+    "resolucion": [
+      640,
+      480
+    ],
+    "cuadros": 90,
+    "intervalo_ms": 5679.5,
+    "apertura_ms": 1554.3000000003726
+  },
+  "recuperacion": {
+    "fuente": "camara_virtual",
+    "interrupcion": "evento ended provocado",
+    "primera_reconexion": true,
+    "segunda_libera_y_notifica": true,
+    "errores": []
+  },
+  "experimentos_de_rendimiento": {
+    "todo_cpu": {
+      "fps": {
+        "n": 3,
+        "p50": 9.089,
+        "p95": 9.281
+      },
+      "worker_ms": {
+        "n": 162,
+        "p50": 104.15,
+        "p95": 161.515
+      }
+    },
+    "pose_paralela_inicial": {
+      "fps": {
+        "n": 3,
+        "p50": 17.458,
+        "p95": 17.533
+      },
+      "worker_ms": {
+        "n": 317,
+        "p50": 41.0,
+        "p95": 96.42
+      }
+    }
+  },
+  "referencias_historicas_fps": {
+    "fase2_publicada": 24.97,
+    "fase3_publicada_aprox": [
+      12.2,
+      12.6
+    ],
+    "causa_del_salto_historico_demostrada": false
+  },
+  "regresion_dtw_sobre_lotes_historicos": {
+    "diagnostico": {
+      "por_clase": {
+        "ref-hola": {
+          "n": 0,
+          "vp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "ref-adios": {
+          "n": 0,
+          "vp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "ref-buenos-dias": {
+          "n": 0,
+          "vp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "ref-buenas-tardes": {
+          "n": 0,
+          "vp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "ref-buenas-noches": {
+          "n": 0,
+          "vp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "ref-bienvenido": {
+          "n": 0,
+          "vp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "ref-nombre": {
+          "n": 0,
+          "vp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "ref-conocer": {
+          "n": 0,
+          "vp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "ref-mucho-gusto": {
+          "n": 0,
+          "vp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "ref-nosotros": {
+          "n": 0,
+          "vp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "ref-familia": {
+          "n": 0,
+          "vp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "ref-mama": {
+          "n": 1,
+          "vp": 0,
+          "fp": 1,
+          "fn": 1,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "ref-papa": {
+          "n": 1,
+          "vp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "ref-hermano": {
+          "n": 2,
+          "vp": 1,
+          "fp": 0,
+          "fn": 1,
+          "precision": 1.0,
+          "recall": 0.5,
+          "f1": 0.6666666666666666
+        },
+        "ref-hijo": {
+          "n": 0,
+          "vp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "ref-abuelo": {
+          "n": 0,
+          "vp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "ref-tio": {
+          "n": 1,
+          "vp": 0,
+          "fp": 0,
+          "fn": 1,
+          "precision": null,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "ref-primo": {
+          "n": 1,
+          "vp": 0,
+          "fp": 0,
+          "fn": 1,
+          "precision": null,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "ref-sobrino": {
+          "n": 1,
+          "vp": 0,
+          "fp": 0,
+          "fn": 1,
+          "precision": null,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "ref-esposo": {
+          "n": 0,
+          "vp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "ref-amarillo": {
+          "n": 0,
+          "vp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "ref-azul": {
+          "n": 1,
+          "vp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "ref-rojo": {
+          "n": 0,
+          "vp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "ref-negro": {
+          "n": 1,
+          "vp": 0,
+          "fp": 0,
+          "fn": 1,
+          "precision": null,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "ref-blanco": {
+          "n": 1,
+          "vp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "ref-anaranjado": {
+          "n": 0,
+          "vp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "ref-rosado": {
+          "n": 0,
+          "vp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "ref-morado": {
+          "n": 0,
+          "vp": 0,
+          "fp": 1,
+          "fn": 0,
+          "precision": 0.0,
+          "recall": null,
+          "f1": 0.0
+        },
+        "ref-celeste": {
+          "n": 0,
+          "vp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "ref-plomo": {
+          "n": 0,
+          "vp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "ref-uno": {
+          "n": 1,
+          "vp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "ref-dos": {
+          "n": 1,
+          "vp": 1,
+          "fp": 1,
+          "fn": 0,
+          "precision": 0.5,
+          "recall": 1.0,
+          "f1": 0.6666666666666666
+        },
+        "ref-tres": {
+          "n": 1,
+          "vp": 0,
+          "fp": 0,
+          "fn": 1,
+          "precision": null,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "ref-cuatro": {
+          "n": 1,
+          "vp": 1,
+          "fp": 2,
+          "fn": 0,
+          "precision": 0.3333333333333333,
+          "recall": 1.0,
+          "f1": 0.5
+        },
+        "ref-seis": {
+          "n": 1,
+          "vp": 0,
+          "fp": 0,
+          "fn": 1,
+          "precision": null,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "ref-siete": {
+          "n": 1,
+          "vp": 0,
+          "fp": 0,
+          "fn": 1,
+          "precision": null,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "ref-ocho": {
+          "n": 1,
+          "vp": 0,
+          "fp": 0,
+          "fn": 1,
+          "precision": null,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "ref-nueve": {
+          "n": 1,
+          "vp": 0,
+          "fp": 0,
+          "fn": 1,
+          "precision": null,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "ref-diez": {
+          "n": 1,
+          "vp": 0,
+          "fp": 0,
+          "fn": 1,
+          "precision": null,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "ref-once": {
+          "n": 1,
+          "vp": 1,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        }
+      },
+      "cobertura": 19,
+      "macro": {
+        "precision": 0.35964912280701755,
+        "recall": 0.39473684210526316,
+        "f1": 0.35964912280701755
+      },
+      "micro": {
+        "precision": 0.6153846153846154,
+        "recall": 0.4,
+        "f1": 0.48484848484848486,
+        "vp": 8,
+        "fp": 5,
+        "fn": 12
+      },
+      "tasa_abstencion": 0.5185185185185185,
+      "ajenas": 7,
+      "rechazo_ajenas": 0.7142857142857143,
+      "latencia_motor_ms": {
+        "p50": 69.702,
+        "p95": 144.5316
+      },
+      "matriz": [
+        {
+          "real": null,
+          "decision": "ref-morado",
+          "n": 1
+        },
+        {
+          "real": "ref-uno",
+          "decision": "ref-uno",
+          "n": 1
+        },
+        {
+          "real": "ref-diez",
+          "decision": null,
+          "n": 1
+        },
+        {
+          "real": "ref-once",
+          "decision": "ref-once",
+          "n": 1
+        },
+        {
+          "real": "ref-dos",
+          "decision": "ref-dos",
+          "n": 1
+        },
+        {
+          "real": "ref-tres",
+          "decision": "ref-dos",
+          "n": 1
+        },
+        {
+          "real": "ref-cuatro",
+          "decision": "ref-cuatro",
+          "n": 1
+        },
+        {
+          "real": "ref-seis",
+          "decision": null,
+          "n": 1
+        },
+        {
+          "real": "ref-siete",
+          "decision": "ref-cuatro",
+          "n": 1
+        },
+        {
+          "real": "ref-ocho",
+          "decision": null,
+          "n": 1
+        },
+        {
+          "real": "ref-nueve",
+          "decision": null,
+          "n": 1
+        },
+        {
+          "real": null,
+          "decision": null,
+          "n": 5
+        },
+        {
+          "real": "ref-azul",
+          "decision": "ref-azul",
+          "n": 1
+        },
+        {
+          "real": "ref-blanco",
+          "decision": "ref-blanco",
+          "n": 1
+        },
+        {
+          "real": "ref-hermano",
+          "decision": "ref-hermano",
+          "n": 1
+        },
+        {
+          "real": "ref-hermano",
+          "decision": null,
+          "n": 1
+        },
+        {
+          "real": null,
+          "decision": "ref-mama",
+          "n": 1
+        },
+        {
+          "real": "ref-mama",
+          "decision": null,
+          "n": 1
+        },
+        {
+          "real": "ref-negro",
+          "decision": "ref-cuatro",
+          "n": 1
+        },
+        {
+          "real": "ref-papa",
+          "decision": "ref-papa",
+          "n": 1
+        },
+        {
+          "real": "ref-primo",
+          "decision": null,
+          "n": 1
+        },
+        {
+          "real": "ref-sobrino",
+          "decision": null,
+          "n": 1
+        },
+        {
+          "real": "ref-tio",
+          "decision": null,
+          "n": 1
+        }
+      ],
+      "coincide_decision_por_muestra_con_fase3": true,
+      "fuente": "77f47792168b3060077278c047b52f2efcd8da50ccd019ccc875b5ba564728a4"
+    },
+    "prueba": {
+      "por_clase": {
+        "ref-hola": {
+          "n": 0,
+          "vp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "ref-adios": {
+          "n": 0,
+          "vp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "ref-buenos-dias": {
+          "n": 0,
+          "vp": 0,
+          "fp": 1,
+          "fn": 0,
+          "precision": 0.0,
+          "recall": null,
+          "f1": 0.0
+        },
+        "ref-buenas-tardes": {
+          "n": 0,
+          "vp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "ref-buenas-noches": {
+          "n": 0,
+          "vp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "ref-bienvenido": {
+          "n": 0,
+          "vp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "ref-nombre": {
+          "n": 0,
+          "vp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "ref-conocer": {
+          "n": 0,
+          "vp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "ref-mucho-gusto": {
+          "n": 0,
+          "vp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "ref-nosotros": {
+          "n": 0,
+          "vp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "ref-familia": {
+          "n": 0,
+          "vp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "ref-mama": {
+          "n": 2,
+          "vp": 0,
+          "fp": 0,
+          "fn": 2,
+          "precision": null,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "ref-papa": {
+          "n": 2,
+          "vp": 2,
+          "fp": 0,
+          "fn": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        "ref-hermano": {
+          "n": 1,
+          "vp": 0,
+          "fp": 0,
+          "fn": 1,
+          "precision": null,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        "ref-hijo": {
+          "n": 0,
+          "vp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "ref-abuelo": {
+          "n": 0,
+          "vp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "ref-tio": {
+          "n": 0,
+          "vp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "ref-primo": {
+          "n": 0,
+          "vp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "ref-sobrino": {
+          "n": 0,
+          "vp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "ref-esposo": {
+          "n": 0,
+          "vp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "ref-amarillo": {
+          "n": 0,
+          "vp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "ref-azul": {
+          "n": 0,
+          "vp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "ref-rojo": {
+          "n": 0,
+          "vp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "ref-negro": {
+          "n": 0,
+          "vp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "ref-blanco": {
+          "n": 0,
+          "vp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "ref-anaranjado": {
+          "n": 0,
+          "vp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "ref-rosado": {
+          "n": 0,
+          "vp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "ref-morado": {
+          "n": 0,
+          "vp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "ref-celeste": {
+          "n": 0,
+          "vp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "ref-plomo": {
+          "n": 0,
+          "vp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "ref-uno": {
+          "n": 0,
+          "vp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "ref-dos": {
+          "n": 0,
+          "vp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "ref-tres": {
+          "n": 0,
+          "vp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "ref-cuatro": {
+          "n": 0,
+          "vp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "ref-seis": {
+          "n": 0,
+          "vp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "ref-siete": {
+          "n": 0,
+          "vp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "ref-ocho": {
+          "n": 0,
+          "vp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "ref-nueve": {
+          "n": 0,
+          "vp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "ref-diez": {
+          "n": 0,
+          "vp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        },
+        "ref-once": {
+          "n": 0,
+          "vp": 0,
+          "fp": 0,
+          "fn": 0,
+          "precision": null,
+          "recall": null,
+          "f1": null
+        }
+      },
+      "cobertura": 3,
+      "macro": {
+        "precision": 0.3333333333333333,
+        "recall": 0.3333333333333333,
+        "f1": 0.3333333333333333
+      },
+      "micro": {
+        "precision": 0.6666666666666666,
+        "recall": 0.4,
+        "f1": 0.5,
+        "vp": 2,
+        "fp": 1,
+        "fn": 3
+      },
+      "tasa_abstencion": 0.7,
+      "ajenas": 5,
+      "rechazo_ajenas": 1.0,
+      "latencia_motor_ms": {
+        "p50": 54.282,
+        "p95": 103.67759999999998
+      },
+      "matriz": [
+        {
+          "real": null,
+          "decision": null,
+          "n": 5
+        },
+        {
+          "real": "ref-papa",
+          "decision": "ref-papa",
+          "n": 2
+        },
+        {
+          "real": "ref-mama",
+          "decision": "ref-buenos-dias",
+          "n": 1
+        },
+        {
+          "real": "ref-hermano",
+          "decision": null,
+          "n": 1
+        },
+        {
+          "real": "ref-mama",
+          "decision": null,
+          "n": 1
+        }
+      ],
+      "coincide_decision_por_muestra_con_fase3": true,
+      "fuente": "d73c9e62f27700c3ce6ded530fb037cd3ace6a5a1f20dbc616a16679238a1cc5"
+    }
+  },
+  "motor_publico": "lsec-dtw-4/vecino/3da0569c2ba87917",
+  "inventario": [
+    "ref-hola",
+    "ref-adios",
+    "ref-buenos-dias",
+    "ref-buenas-tardes",
+    "ref-buenas-noches",
+    "ref-bienvenido",
+    "ref-nombre",
+    "ref-conocer",
+    "ref-mucho-gusto",
+    "ref-nosotros",
+    "ref-familia",
+    "ref-mama",
+    "ref-papa",
+    "ref-hermano",
+    "ref-hijo",
+    "ref-abuelo",
+    "ref-tio",
+    "ref-primo",
+    "ref-sobrino",
+    "ref-esposo",
+    "ref-amarillo",
+    "ref-azul",
+    "ref-rojo",
+    "ref-negro",
+    "ref-blanco",
+    "ref-anaranjado",
+    "ref-rosado",
+    "ref-morado",
+    "ref-celeste",
+    "ref-plomo",
+    "ref-uno",
+    "ref-dos",
+    "ref-tres",
+    "ref-cuatro",
+    "ref-seis",
+    "ref-siete",
+    "ref-ocho",
+    "ref-nueve",
+    "ref-diez",
+    "ref-once"
+  ],
+  "huellas_sha256": {
+    "inventario": "aa190647ddcb3eb437d98a8cef630991a7c491686b9a0cf258a7857946d6432d",
+    "guias": "7e8b45181442c840f1837ee38b9caed3c8d5a854fb4d1382d2982f7f8516ec91",
+    "banco": "d321e576ab44c74c901382a99d791c367e73f0c6e4765b001252a1a162aeb9b4"
+  },
+  "cohorte_nueva": {
+    "objetivo_inicial_por_particion": {
+      "entrenamiento": 9,
+      "validacion": 3,
+      "prueba": 3
+    },
+    "repeticiones": 6,
+    "objetivo_positivas": 3600,
+    "participantes_incorporados": 0,
+    "muestras_nuevas": 0,
+    "modelos_neuronales_publicados": 0,
+    "objetivos": {
+      "precision_macro": 0.95,
+      "recall_macro": 0.9,
+      "f1_macro": 0.92,
+      "rechazo_desconocidos": 0.95
+    },
+    "evaluacion_independiente": null
+  },
+  "infraestructura": {
+    "paquetes": {
+      "numpy": "2.5.4",
+      "torch": "2.15.0",
+      "onnx": "1.23.2",
+      "onnxruntime": "1.32.0",
+      "mediapipe": "1.2.2",
+      "opencv-contrib-python": "5.0.0.93",
+      "pillow": "13.0.0"
+    },
+    "arquitecturas_con_retropropagacion_y_paridad_onnx": [
+      "gru",
+      "lstm",
+      "tcn",
+      "siamesa",
+      "hibrido"
+    ],
+    "semilla_prueba_reproducibilidad": 42,
+    "asignacion_operador_en_esta_estacion": "Denegación verificada sin SID habilitado. La alta corresponde a la institución.",
+    "prueba_laboratorio": "Interfaz Tk y exportación en banco temporal con fixtures. Sin captura humana consentida."
+  },
+  "fuentes": {
+    "tub": {
+      "canal": 833,
+      "fichas_de_video_LSEC": 41,
+      "tipo_subtitulos": "auto",
+      "licencia_canal": "CC",
+      "correspondencia_creador": null,
+      "muestras_incorporadas": 0,
+      "catalogo": "https://github.com/DFKI-SignLanguage/TUB-Sign-Language-Corpus-Collection/tree/main/catalogue"
+    },
+    "roboflow": {
+      "version": 1,
+      "imagenes": 1602,
+      "licencia": "CC BY 4.0",
+      "uso": "Auxiliar estático",
+      "muestras_incorporadas": 0,
+      "url": "https://universe.roboflow.com/ecuadorian-language-sign/ecuadorian-sign-language/dataset/1"
+    },
+    "ai_ready": {
+      "url": "https://zenodo.org/records/21001360",
+      "uso": "ELAN y regresión histórica, deduplicación por vídeo y puntos",
+      "muestras_incorporadas": 0
+    }
+  },
+  "continuidad": {
+    "modo": "Reconocimiento libre en despliegue Caddy, Chrome, vídeo real HOLA reproducido por cámara virtual",
+    "duracion_segundos": 289.128,
+    "tomas": 30,
+    "confirmaciones_hola": 30,
+    "camara_liberada": 30,
+    "notas_visibles": 0,
+    "errores": [],
+    "fps_efectivos": {
+      "n": 30,
+      "p50": 17.204,
+      "p95": 18.1
+    },
+    "latencias_ms": {
+      "workerMs": {
+        "n": 3128,
+        "p50": 46.8,
+        "p95": 95.93
+      },
+      "httpMs": {
+        "n": 129,
+        "p50": 37.0,
+        "p95": 82.16
+      },
+      "cambioVisibleMs": {
+        "n": 99,
+        "p50": 132.1,
+        "p95": 183.02
+      }
+    },
+    "muestreo_dom_y_heap_tras_gc": [
+      {
+        "toma": 1,
+        "heapTrasGC": 7369016,
+        "documents": 4,
+        "nodes": 2199,
+        "jsEventListeners": 117
+      },
+      {
+        "toma": 5,
+        "heapTrasGC": 7770416,
+        "documents": 4,
+        "nodes": 2203,
+        "jsEventListeners": 117
+      },
+      {
+        "toma": 10,
+        "heapTrasGC": 7824244,
+        "documents": 4,
+        "nodes": 2203,
+        "jsEventListeners": 117
+      },
+      {
+        "toma": 15,
+        "heapTrasGC": 7853176,
+        "documents": 4,
+        "nodes": 2203,
+        "jsEventListeners": 117
+      },
+      {
+        "toma": 20,
+        "heapTrasGC": 7879000,
+        "documents": 4,
+        "nodes": 2203,
+        "jsEventListeners": 117
+      },
+      {
+        "toma": 25,
+        "heapTrasGC": 7887960,
+        "documents": 4,
+        "nodes": 2203,
+        "jsEventListeners": 117
+      },
+      {
+        "toma": 30,
+        "heapTrasGC": 7785492,
+        "documents": 4,
+        "nodes": 2203,
+        "jsEventListeners": 117
+      }
+    ],
+    "memoria_gpu_compartida_bytes": {
+      "n": 71,
+      "p50": 207646720.0,
+      "p95": 226760704.0
+    },
+    "alcance": "Proceso de render de la página, fuera del intervalo de captura. GC forzada en 1, 5, 10, 15, 20, 25 y 30. Sin medición directa del heap WASM de cada worker."
+  },
+  "pruebas_automatizadas": {
+    "frontend": 77,
+    "backend": 51,
+    "checks": [
+      "TypeScript",
+      "Vite build",
+      "Ruff",
+      "reconstrucción SHA-256 de frontend de fase 3",
+      "rechazo de cuenta sin SID autorizado",
+      "prueba de entrenamiento reservada por persona",
+      "exportación ONNX contrastada con PyTorch en cinco arquitecturas"
+    ]
+  }
+}

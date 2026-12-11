@@ -1,0 +1,52 @@
+name: deploy
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    container_name: visenia-caddy-proxy
+    restart: unless-stopped
+    ports:
+      - '80:80'
+      - '443:443'
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ../frontend/app/dist:/srv:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - api
+
+  api:
+    build:
+      context: ..
+      dockerfile: backend/Dockerfile
+    container_name: visenia-fastapi-backend
+    restart: unless-stopped
+    environment:
+      - ENVIRONMENT=development
+      - VISENA_LSEC_MOTOR=${VISENA_LSEC_MOTOR:-vecino}
+      - VISENA_LSEC_DRAFTS=${VISENA_LSEC_DRAFTS-/workspace/backend/resources/lsec-experimental.json}
+    volumes:
+      - ../backend/data/lsec:/workspace/backend/data/lsec:ro
+
+  db:
+    image: postgres:16-alpine
+    profiles: ['legacy']
+    container_name: visenia-postgres-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-visenia}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+      POSTGRES_DB: ${POSTGRES_DB:-visenia_db}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-visenia} -d ${POSTGRES_DB:-visenia_db}']
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:

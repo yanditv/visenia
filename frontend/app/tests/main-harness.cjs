@@ -3,6 +3,7 @@ const path = require('node:path');
 const ts = require('typescript');
 const load = require('./load-ts.cjs');
 const { CatalogoPlayerService } = load('src/catalogo/catalogo-service.ts');
+const { instalarTrayectoria } = load('src/progreso/trayectoria.ts');
 const refs = require('../public/data/referencias-v1.json');
 
 exports.deferred = () => {
@@ -68,6 +69,9 @@ exports.boot = (options = {}) => {
       setAttribute(name, value) {
         this.attributes[name] = value;
       },
+      getAttribute(name) {
+        return this.attributes[name] ?? null;
+      },
       addEventListener(name, fn) {
         this.listeners[name] = fn;
       },
@@ -96,6 +100,7 @@ exports.boot = (options = {}) => {
       },
     };
   }
+  Object.assign(element('webcam-video'), { videoWidth: 640, videoHeight: 480, currentTime: 0 });
   class Viewer {
     async loadModel() {
       counts.avatar++;
@@ -133,6 +138,7 @@ exports.boot = (options = {}) => {
     }
   }
   class Vision {
+    async preload() {}
     async init() {
       counts.vision++;
       await options.vision?.();
@@ -181,14 +187,34 @@ exports.boot = (options = {}) => {
     }
   }
   const modules = {
-    './practica-lsec': load('src/practica-lsec.ts'),
-    '../ui/mapa': load('ui/mapa.ts'),
+    './progreso/trayectoria': {
+      instalarTrayectoria(document, actualizar) {
+        options.trayectoria?.(actualizar);
+        return instalarTrayectoria(document, actualizar);
+      },
+    },
+    './interfaz/quiosco': {
+      instalarQuiosco() {
+        return {
+          activa: false,
+          iniciar() {
+            this.activa = true;
+          },
+        };
+      },
+    },
+    './reto/reto': load('src/reto/reto.ts'),
+    './practica/resultado': { VistaResultado: load('src/practica/resultado.ts').VistaResultado },
+    './practica/practica-lsec': load('src/practica/practica-lsec.ts'),
+    './catalogo/tematicas': load('src/catalogo/tematicas.ts'),
+    './catalogo/mapa': load('src/catalogo/mapa.ts'),
     '../i18n/es-EC/mensajes': require('./load-ts.cjs')('i18n/es-EC/mensajes.ts'),
     './camera/camera-service': { CameraService: Camera },
-    './vision/vision-service': { VisionService: Vision },
-    './avatar/vrm-loader-spike': { VrmAvatarViewer: Viewer },
+    './vision/vision-runner': { VisionRunner: Vision },
+    './avatar/vrm-avatar-viewer': { VrmAvatarViewer: Viewer },
     './catalogo/catalogo-service': { CatalogoPlayerService: Catalog },
     './render/skeleton-renderer': { SkeletonRenderer: Renderer },
+    './anotador/annotation-panel': load('src/anotador/annotation-panel.ts'),
     './anotador/annotation-service': { AnnotationService: Annotation },
   };
   const source = fs.readFileSync(path.join(__dirname, '../src/main.ts'), 'utf8');
