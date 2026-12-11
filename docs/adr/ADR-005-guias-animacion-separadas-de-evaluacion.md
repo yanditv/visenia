@@ -28,3 +28,7 @@ El avatar guía y el motor LSEC usaban la misma referencia. La plantilla publica
 - Regenerar una guía exige los videos de origen, que se guardan solo en una carpeta local ignorada por git (RNF-08).
 - Los datos derivan de videos de CONADIS: su distribución depende de la autorización escrita prevista en el ERS (§2.4 y §6.1). La metadata `procesamiento` de cada guía registra la versión y el origen.
 - El horneado de dedos vale para los seis avatares solo mientras mantengan la misma pose de reposo y los mismos ejes de las falanges (ver requisitos al equipo de avatares).
+
+## Enmienda (PR-38)
+
+La guía puede cubrir más tiempo que la plantilla: el extractor amplía el intervalo mientras un brazo siga levantado sin pausa, porque la segmentación automática cortaba la primera parte de señas compuestas. El intervalo de la plantilla se guarda aparte (`intervalo_plantilla_ms`) y la evaluación no cambia.

@@ -474,17 +474,6 @@ export class CatalogoPlayerService {
     return this.selectedSena;
   }
 
-  public manoParaEncuadre(preferencia: string) {
-    const guia = this.selectedSena;
-    if (
-      guia?.permite_alternancia_manual &&
-      guia.mano_dominante !== 'ambas' &&
-      (preferencia === 'izquierda' || preferencia === 'derecha')
-    )
-      return preferencia;
-    return guia?.mano_dominante;
-  }
-
   /** `false` si la seña seleccionada no exige rasgos no manuales (el rostro puede inferirse a menor tasa). */
   public rostroRequerido(): boolean | undefined {
     const guia = this.selectedSena;

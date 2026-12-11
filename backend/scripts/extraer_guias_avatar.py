@@ -32,6 +32,10 @@ HUECO_MAX_MS = 400
 ESPURIO_MS = 100
 PALMA_RANGO = (0.6, 1.6)
 MARGEN_MS = 400
+# Un brazo cuenta como activo si su muñeca sube este tanto (alto de imagen) sobre el reposo.
+ACTIVIDAD_ALTURA = 0.08
+# Pausa máxima dentro de un mismo movimiento al ampliar el intervalo de la plantilla.
+ACTIVIDAD_PAUSA_MS = 200
 # Velocidad de muñeca (anchos de hombro por segundo) entre la que el suavizado pasa de fuerte a leve.
 VELOCIDAD_PAUSA = 0.4
 VELOCIDAD_TRAZO = 2.0
@@ -447,10 +451,42 @@ def _redondear(cuadro):
     return salida
 
 
+def intervalo_actividad(cuadros, inicio_ms, fin_ms):
+    """Amplía el intervalo de la plantilla mientras un brazo siga levantado sin pausa.
+
+    La segmentación automática de las plantillas puede dejar fuera la primera parte de una seña
+    compuesta (la mano en la frente de BUENOS DÍAS). La guía de animación necesita la seña entera.
+    """
+    alturas = [
+        (c["timestamp_ms"], min(c["pose"][15]["y"], c["pose"][16]["y"]))
+        for c in cuadros
+        if c.get("pose")
+    ]
+    if len(alturas) < 10:
+        return inicio_ms, fin_ms
+    # Fuera de cuadro (y > 1) la muñeca es ruido: el reposo nunca se toma por debajo del borde.
+    reposo = min(1.0, float(np.median([y for _, y in alturas[:5] + alturas[-5:]])))
+    activos = [t for t, y in alturas if y < reposo - ACTIVIDAD_ALTURA]
+
+    def extender(borde, hacia_atras):
+        ultimo = borde
+        tiempos = sorted(
+            (t for t in activos if (t < borde if hacia_atras else t > borde)), reverse=hacia_atras
+        )
+        for t in tiempos:
+            if abs(t - ultimo) > ACTIVIDAD_PAUSA_MS:
+                break
+            ultimo = t
+        return ultimo
+
+    return min(inicio_ms, extender(inicio_ms, True)), max(fin_ms, extender(fin_ms, False))
+
+
 def procesar(cuadros, ancho, alto, fps, ref, margen_ms=MARGEN_MS):
-    """Recorta al intervalo de la seña (con margen), limpia y devuelve la guía publicable."""
+    """Recorta a la seña entera (con margen), limpia y devuelve la guía publicable."""
     aspecto = ancho / alto
-    inicio_ms, fin_ms = ref["intervalo_video_ms"]
+    plantilla_ms = list(ref["intervalo_video_ms"])
+    inicio_ms, fin_ms = intervalo_actividad(cuadros, *plantilla_ms)
     cuadros = [
         dict(c) for c in cuadros if inicio_ms - margen_ms <= c["timestamp_ms"] <= fin_ms + margen_ms
     ]
@@ -474,6 +510,7 @@ def procesar(cuadros, ancho, alto, fps, ref, margen_ms=MARGEN_MS):
         "alto": alto,
         "fuente_url": ref["fuente_url"],
         "intervalo_video_ms": [inicio_ms, fin_ms],
+        "intervalo_plantilla_ms": plantilla_ms,
         "segmentacion": {"frame_inicio_sena": inicio, "frame_fin_sena": fin},
         "procesamiento": {
             "version": VERSION,

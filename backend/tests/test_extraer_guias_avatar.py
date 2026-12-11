@@ -7,6 +7,7 @@ from scripts.extraer_guias_avatar import (
     asignar_manos,
     corregir_intercambios,
     descartar_atipicos,
+    intervalo_actividad,
     metricas,
     procesar,
     rellenar_huecos,
@@ -149,3 +150,54 @@ def test_palma_atipica_en_imagen_y_en_3d_se_descarta():
         cuadros[i]["mano_derecha_world"] = _mano(0.0, 0.0, palma=0.03 if atipica else 0.08)
     assert descartar_atipicos(cuadros, 4 / 3) == 1
     assert "mano_derecha" not in cuadros[6] and "mano_derecha_world" not in cuadros[6]
+
+
+def _brazo_arriba(cuadros, desde_ms, hasta_ms, y=0.3):
+    for c in cuadros:
+        if desde_ms <= c["timestamp_ms"] <= hasta_ms:
+            c["pose"] = _pose(der=(0.4, y))
+
+
+def test_actividad_amplia_la_plantilla_que_corta_el_inicio_de_la_sena():
+    cuadros = _cuadros(90)
+    for c in cuadros:
+        c["pose"] = _pose(izq=(0.6, 1.0), der=(0.4, 1.0))
+    _brazo_arriba(cuadros, 1500, 4000)
+    assert intervalo_actividad(cuadros, 2400, 4000) == (1533, 4000)
+
+
+def test_actividad_no_salta_una_pausa_larga_ni_amplia_sin_movimiento():
+    cuadros = _cuadros(90)
+    for c in cuadros:
+        c["pose"] = _pose(izq=(0.6, 1.0), der=(0.4, 1.0))
+    _brazo_arriba(cuadros, 300, 900)
+    _brazo_arriba(cuadros, 2000, 3000)
+    assert intervalo_actividad(cuadros, 2000, 3000) == (2000, 3000)
+    assert intervalo_actividad(_cuadros(90), 2000, 3000) == (2000, 3000)
+
+
+def test_actividad_ignora_munecas_fuera_de_cuadro():
+    cuadros = _cuadros(90)
+    for i, c in enumerate(cuadros):
+        y = 1.13 if i < 3 else 1.25
+        c["pose"] = _pose(izq=(0.6, y), der=(0.4, y))
+    _brazo_arriba(cuadros, 2000, 3000)
+    assert intervalo_actividad(cuadros, 2000, 3000) == (2000, 3000)
+
+
+def test_procesar_guarda_el_intervalo_de_la_plantilla_y_cubre_la_sena_entera():
+    cuadros = _cuadros(90)
+    for c in cuadros:
+        c["pose"] = _pose(izq=(0.6, 1.0), der=(0.4, 1.0))
+        c["mano_derecha"] = _mano(0.4, 0.5)
+    _brazo_arriba(cuadros, 1000, 4000)
+    ref = {
+        "intervalo_video_ms": [2400, 4000],
+        "fuente_url": "https://www.youtube.com/watch?v=x",
+        "referencia": {"glosa": "PRUEBA", "mano_dominante": "derecha"},
+    }
+    guia = procesar(cuadros, 640, 480, 15, ref, margen_ms=400)
+    assert guia["intervalo_plantilla_ms"] == [2400, 4000]
+    assert guia["intervalo_video_ms"] == [1000, 4000]
+    inicio = guia["segmentacion"]["frame_inicio_sena"]
+    assert guia["frames"][inicio]["pose"][16]["y"] < 0.5

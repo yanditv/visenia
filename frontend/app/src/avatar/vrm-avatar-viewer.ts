@@ -627,6 +627,9 @@ export class VrmAvatarViewer {
             );
           }
         }
+        // En la guía la intérprete está de frente: giro e inclinación salen de la z de MediaPipe, que
+        // adelanta el hombro del brazo que sube (giro mediano de 10° y la inclinación en su tope).
+        if (this.mirrored === false) torsoYaw = torsoPitch = 0;
         const halfTorso = new THREE.Quaternion().setFromEuler(
           new THREE.Euler(torsoPitch * 0.5, torsoYaw * 0.5, torsoRoll * 0.5)
         );

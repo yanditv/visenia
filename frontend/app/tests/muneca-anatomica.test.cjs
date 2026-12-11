@@ -140,3 +140,27 @@ test('en la guía los visemas que muestran los dientes quedan bajo un tope; en e
   viewer.applyExpressions(bs);
   assert.equal(valores.ih, 1);
 });
+
+test('en la guía el torso no gira ni se inclina por la z ruidosa de la pose', () => {
+  const { viewer, humanoid } = cargarAvatar(VrmAvatarViewer, '/models/montubio-mujer.vrm');
+  viewer.centerModel(viewer.currentVrm);
+  viewer.lastHandAt = { leftHand: -Infinity, rightHand: -Infinity };
+  viewer.overrideBones = new Set();
+  viewer.frameScale = 1;
+  const pose = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, z: 0, visibility: 1 }));
+  Object.assign(pose[11], { x: 0.62, y: 0.45, z: -0.25 });
+  Object.assign(pose[12], { x: 0.38, y: 0.45, z: 0.25 });
+  Object.assign(pose[23], { x: 0.57, y: 0.95, z: 0.3 });
+  Object.assign(pose[24], { x: 0.43, y: 0.95, z: 0.3 });
+  const giro = (mirrored) => {
+    viewer.mirrored = mirrored;
+    humanoid.getNormalizedBoneNode('spine').quaternion.identity();
+    for (let i = 0; i < 40; i++) viewer.applyDirectMirrorKinematics({ pose, imageAspect: 1 });
+    const e = new THREE.Euler().setFromQuaternion(
+      humanoid.getNormalizedBoneNode('spine').quaternion
+    );
+    return Math.max(Math.abs(e.x), Math.abs(e.y));
+  };
+  assert.ok(giro(true) > 0.1);
+  assert.ok(giro(false) < 0.01);
+});

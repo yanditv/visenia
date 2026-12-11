@@ -1051,20 +1051,14 @@ async function detectarCuadro(timestamp: number) {
   inferencePending = true;
   lastVideoTime = video.currentTime;
   try {
-    const manos = reconocimientoLibre.checked
-      ? 'cualquiera'
-      : catalogoService.manoParaEncuadre(manoPreferida.value);
     // Rostro a menor tasa solo si la seña no exige prosoponema y no se graba una referencia.
     visionService!.setFaceInterval(
       catalogoService.rostroRequerido() === false && !annotation.isRecording()
         ? FACE_INTERVAL_SIN_PROSOPONEMA_MS
         : 0
     );
-    const detection = await visionService!.detect(
-      video,
-      timestamp,
-      annotation.isRecording() ? 'ambas' : manos
-    );
+    // La prueba exige siempre las dos manos en el encuadre, también en señas de una mano.
+    const detection = await visionService!.detect(video, timestamp, 'ambas');
     if (token !== cameraRequest || !cameraService.isRunning()) return;
     totalInferenciaMs += performance.now() - timestamp;
     muestrasInferencia++;
@@ -1119,17 +1113,23 @@ function animationLoop(timestamp: number) {
     if (segundos > 0) {
       const cifra = String(Math.min(CUENTA_MS / 1000, segundos));
       if (countdown.textContent !== cifra) countdown.textContent = cifra;
-    } else {
+    } else if (lastDetection.encuadreValido) {
       cambiarFase('espejo');
       activarToma();
       if (!practicaLsec.grabando) volverGuia();
+    } else if (countdown.textContent !== mensajes.esperandoEncuadre) {
+      // La toma no empieza hasta que el aviso de encuadre (hombros, rostro y dos manos) se cumple.
+      countdown.textContent = mensajes.esperandoEncuadre;
     }
   }
   let userLandmarks: HolisticFrameLandmarks = {};
   let freshFrame = isSimulating;
   if (isSimulating) {
     userLandmarks = SkeletonRenderer.generateSyntheticPose(timestamp);
-  } else if ((fase === 'espejo' || annotation.isRecording()) && cameraService.isRunning()) {
+  } else if (
+    (fase === 'espejo' || fase === 'cuenta' || annotation.isRecording()) &&
+    cameraService.isRunning()
+  ) {
     if (!visionFaulted && !visionService?.getReadyStatus())
       falloSeguimiento(new Error('Se interrumpió el seguimiento.'));
     if (visionService?.getReadyStatus() && !visionFaulted) {
@@ -1141,7 +1141,7 @@ function animationLoop(timestamp: number) {
         freshFrame = false;
       }
       userLandmarks = lastDetection.landmarks;
-      if (fase === 'espejo') {
+      if (fase === 'espejo' || fase === 'cuenta') {
         const aviso = lastDetection.encuadreValido
           ? 'Encuadre estable.'
           : (lastDetection.indicacion ?? 'Buscando manos y hombros…');

@@ -33,3 +33,7 @@ Así, la pronación, la supinación y cualquier desacuerdo entre los detectores 
 - Sin huesos de giro en el modelo, el giro que hace el antebrazo puede retorcer la piel del codo. Se pide al equipo de avatares añadirlos con `VRMC_node_constraint`; el visor ya los aplica en `vrm.update()`.
 - Los radios de colisión son aproximaciones por ancho de hombros. Cuando los VRM tengan colisionadores propios, el solver debería leerlos en lugar de aproximarlos.
 - Cambiar estas constantes exige repetir la medición sobre las 42 guías (script de muñeca) y las pruebas con VRM reales (`vrm-real`, `muneca-anatomica`).
+
+## Enmienda (PR-38)
+
+En modo guía el torso no gira ni se inclina: esos dos ángulos salen de la z de la pose 2D, que en los videos de CONADIS es ruido (la intérprete está de frente). El espejo los conserva.

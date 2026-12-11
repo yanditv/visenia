@@ -305,32 +305,6 @@ test('los niveles experimentales cargan la guía elegida sin sustituir una selec
   assert.equal(service.getSelectedSena().frames.length, references[0].frames.length);
 });
 
-test('la mano preferida solo cambia el encuadre de referencias alternables de una mano', async (t) => {
-  const publicadas = references.map((r, i) => ({
-    ...r,
-    mano_dominante: i === 2 ? 'ambas' : 'derecha',
-  }));
-  t.mock.method(global, 'fetch', async (url) =>
-    Response.json(
-      url.endsWith('/catalogo')
-        ? {
-            referencias: publicadas.map((r, i) => ({
-              id: r.id,
-              estado: 'publicada',
-              permite_alternancia_manual: i !== 1,
-            })),
-          }
-        : publicadas
-    )
-  );
-  const service = new CatalogoPlayerService();
-  await service.loadCatalog();
-  for (const [i, esperada] of ['izquierda', 'derecha', 'ambas'].entries()) {
-    service.selectSena(publicadas[i].id);
-    assert.equal(service.manoParaEncuadre('izquierda'), esperada);
-  }
-});
-
 test('la guía interpola un corte breve de mano y respeta los huecos largos', () => {
   const c = new CatalogoPlayerService();
   const hand = (x) => Array.from({ length: 21 }, (_, i) => ({ x: x + i * 0.001, y: 0.5, z: 0 }));

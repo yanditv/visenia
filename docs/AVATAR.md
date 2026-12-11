@@ -59,3 +59,9 @@ Tienen prioridad sobre `guias-alta-fps-v1.json` y sobre la plantilla, y solo ani
 3. `node scripts/hornear-dedos.cjs`.
 
 Uso no comercial: los pesos de WiLoR (CC BY-NC-ND) y MANO lo exigen.
+
+## Seña entera, torso de frente y encuadre con dos manos (PR-38)
+
+- **Seña entera en la guía:** el extractor amplía el intervalo de la plantilla mientras un brazo siga levantado sin pausas de más de 200 ms (`intervalo_actividad`). La segmentación automática dejaba fuera la mano en la frente de BUENOS DÍAS, BUENAS TARDES y BUENAS NOCHES, y el final de PLOMO. La guía guarda los dos intervalos: `intervalo_video_ms` (el de la guía) e `intervalo_plantilla_ms` (el de la plantilla, sin cambios).
+- **Torso de frente en la guía:** el giro y la inclinación del torso se calculaban con la z de la pose 2D, que adelanta el hombro del brazo que sube. En las guías salían 10° de giro (mediana) e inclinación en su tope de 17°, aunque la intérprete está de frente. En modo guía, giro e inclinación del torso valen 0; el ladeo lateral (de x e y) se conserva. El espejo no cambia.
+- **Dos manos en el encuadre:** la prueba exige siempre las dos manos (además de hombros y rostro). La visión corre ya durante la cuenta para guiar el encuadre, y al terminar la cuenta la toma espera (✋✋) hasta que el encuadre es válido.
