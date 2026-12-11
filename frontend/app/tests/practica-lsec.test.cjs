@@ -182,12 +182,81 @@ test('la práctica guiada solo anticipa correcciones persistentes y descarta res
   for (let ms = 50; ms <= 1500; ms += 50) {
     practica.registrar({ rightHand }, ms, true);
     await Promise.resolve();
-    if (ms < 1000) assert.ok(!estados.some((e) => e.fase === 'correccion'));
+    if (ms < 1000) assert.ok(!estados.some((e) => e.fase === 'MOVIMIENTO_INCOMPLETO'));
   }
-  assert.ok(estados.some((e) => e.fase === 'correccion'));
+  assert.ok(estados.some((e) => e.fase === 'MOVIMIENTO_INCOMPLETO'));
   practica.registrar({}, 1950, false);
   responder({ indicacion_verificada: 'Eleva ligeramente la mano derecha.' });
   await new Promise((resolve) => setImmediate(resolve));
-  assert.equal(estados.at(-1).fase, 'espera');
+  assert.equal(estados.at(-1).fase, 'SEGUIMIENTO_PERDIDO');
   practica.cancelar();
+});
+
+test('la pérdida borra la ventana final y descarta la respuesta de la consulta anterior', async (t) => {
+  t.mock.method(performance, 'now', () => 0);
+  const mensajes = [],
+    consultas = [];
+  const practica = new PracticaLsec({}, {}, undefined, undefined, undefined, (s) =>
+    mensajes.push(s)
+  );
+  let resolver;
+  practica.api = {
+    reconocer: async (intento) => {
+      consultas.push(intento);
+      if (consultas.length === 1)
+        return new Promise((resolve) => {
+          resolver = resolve;
+        });
+      return { estado: 'datos_insuficientes', candidatas: [] };
+    },
+  };
+  const rightHand = Array.from({ length: 21 }, () => ({ x: 0.4, y: 0.4, z: 0 }));
+  practica.activar(true, 640, 480);
+  for (let ms = 50; ms <= 500; ms += 50) practica.registrar({ rightHand }, ms, true, ms);
+  practica.registrar({}, 1000, false);
+  resolver({
+    estado: 'experimental',
+    candidatas: [{ id_referencia: 'ref-azul', glosa: 'AZUL' }],
+    similitud: resultado.similitud,
+  });
+  await new Promise((r) => setImmediate(r));
+  for (let ms = 1100; ms <= 1250; ms += 50) practica.registrar({ rightHand }, ms, true, ms);
+  await practica.activar(true, 640, 480);
+  assert.deepEqual(
+    consultas.at(-1).frames.map((f) => f.timestamp_ms),
+    [1100, 1150, 1200, 1250]
+  );
+  assert.equal(consultas[0].captura_id, consultas.at(-1).captura_id);
+  assert.ok(!mensajes.some((m) => m.includes('AZUL')));
+});
+
+test('el rearme estático requiere relajación o cambio sostenido de postura', async (t) => {
+  t.mock.method(performance, 'now', () => 0);
+  const premios = [],
+    ids = [];
+  const salida = {},
+    p = new PracticaLsec({}, salida, undefined, undefined, (id) => premios.push(id));
+  p.api = {
+    evaluar: async (intento) => {
+      ids.push(intento.captura_id);
+      return { ...resultado, mano_sostenida: 'derecha' };
+    },
+  };
+  const pose = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, z: 0 }));
+  pose[11] = { x: 0.35, y: 0.5, z: 0 };
+  pose[12] = { x: 0.65, y: 0.5, z: 0 };
+  const rightHand = Array.from({ length: 21 }, () => ({ x: 0.4, y: 0.4, z: 0 }));
+  async function tomar(relajar) {
+    p.activar(true, 640, 480, 'ref-azul');
+    for (let ms = 0; ms < 900; ms += 50)
+      p.registrar(relajar && ms < 300 ? { pose } : { pose, rightHand }, ms, true, ms);
+    await p.activar(true, 640, 480);
+  }
+  await tomar(false);
+  await tomar(false);
+  assert.match(salida.textContent, /Relaja la mano/);
+  assert.equal(premios.length, 1);
+  await tomar(true);
+  assert.equal(premios.length, 2);
+  assert.equal(new Set(ids).size, 3);
 });

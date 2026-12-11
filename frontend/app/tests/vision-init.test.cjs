@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const ts = require('typescript');
 
-function loadVision(tasks) {
+function loadVision(tasks, ...options) {
   const filename = path.resolve(__dirname, '../src/vision/vision-service.ts');
   const code = ts.transpileModule(fs.readFileSync(filename, 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
@@ -18,8 +18,63 @@ function loadVision(tasks) {
     exports,
     { log() {}, error() {} }
   );
-  return new exports.VisionService();
+  return new exports.VisionService(...options);
 }
+
+test('la pose paralela puede volver a pose local conservando manos y rostro', async () => {
+  const llamadas = [];
+  const tasks = { FilesetResolver: { forVisionTasks: async () => ({}) } };
+  for (const nombre of ['PoseLandmarker', 'HandLandmarker', 'FaceLandmarker'])
+    tasks[nombre] = {
+      createFromOptions: async () => {
+        llamadas.push(nombre);
+        return { close() {} };
+      },
+    };
+  const service = loadVision(tasks, true, true);
+  await service.init();
+  assert.deepEqual(llamadas, ['HandLandmarker', 'FaceLandmarker']);
+  await service.usarPoseLocal();
+  assert.deepEqual(llamadas, ['HandLandmarker', 'FaceLandmarker', 'PoseLandmarker']);
+  assert.equal(service.getReadyStatus(), true);
+  service.dispose();
+});
+
+test('la cadencia facial conserva evidencia nueva al firmar y respeta una guía opcional', async () => {
+  const tiempos = [];
+  const hand = Array.from({ length: 21 }, () => ({ x: 0.5, y: 0.5, z: 0 }));
+  const tasks = {
+    FilesetResolver: { forVisionTasks: async () => ({}) },
+    PoseLandmarker: {
+      createFromOptions: async () => ({ detectForVideo: () => ({ landmarks: [] }) }),
+    },
+    HandLandmarker: {
+      createFromOptions: async () => ({
+        detectForVideo: () => ({ landmarks: [hand], handedness: [] }),
+      }),
+    },
+    FaceLandmarker: {
+      createFromOptions: async () => ({
+        detectForVideo: (_, t) => {
+          tiempos.push(t);
+          return {
+            faceLandmarks: [hand],
+            faceBlendshapes: [{ categories: [{ categoryName: 'jawOpen', score: 0.2 }] }],
+          };
+        },
+      }),
+    },
+  };
+  const service = loadVision(tasks);
+  await service.init();
+  const imagen = { width: 640, height: 480 };
+  service.detect(imagen, 100, 'cualquiera');
+  service.detect(imagen, 140, 'cualquiera');
+  const omitido = service.detect(imagen, 180, 'cualquiera', undefined, false);
+  service.detect(imagen, 240, 'cualquiera', undefined, false);
+  assert.deepEqual(tiempos, [100, 140, 240]);
+  assert.equal(omitido.landmarks.blendshapes, undefined);
+});
 
 for (const failedModel of ['PoseLandmarker', 'HandLandmarker', 'FaceLandmarker']) {
   test(`retry preserves loaded models after ${failedModel} fails`, async () => {

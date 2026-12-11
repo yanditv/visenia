@@ -33,7 +33,7 @@ Recarga Viseña con conexión después de compilar una actualización del fronte
 1. Pulsa **Comenzar**, abre una temática y elige una seña.
 2. Observa la seña en el avatar guía. Puedes pausarla o repetirla.
 3. Pulsa **Practicar con cámara** y permite el acceso. Tras la cuenta de tres segundos, haz la seña en el avatar espejo. Pulsa **Terminar toma** o espera seis segundos.
-4. Revisa la nota sobre 100, el consejo y el desglose por parámetro.
+4. Revisa el resultado y las indicaciones disponibles. Las guías experimentales muestran seguimiento y similitud. La nota educativa requiere una referencia calibrada.
 5. Explora otra seña, juega el **Reto del avatar** o abre **Avance** para consultar tus puntos e insignia. **Finalizar visita** prepara el dispositivo para la siguiente persona.
 
 **Reconocimiento libre** compara la toma con las plantillas disponibles. Si el gesto queda lejos del catálogo o se parece demasiado a varias señas, la aplicación invita a repetirlo. La nota de similitud describe la comparación geométrica. La aprobación educativa requiere umbrales revisados por seña.
@@ -44,3 +44,5 @@ Recarga Viseña con conexión después de compilar una actualización del fronte
 - [Proyecto y operación](docs/PROYECTO.md), con arquitectura, evaluación, pruebas y respaldo histórico.
 - [Contrato de API LSEC](docs/visena-lsec-contract.md).
 - [Fuentes y vocabulario](docs/fuentes-lsec.md).
+- [Instalación del laboratorio privado, adquisición por cohorte y entrenamiento neuronal](docs/LABORATORIO-LSEC.md).
+- [Mediciones y validación del reconocimiento](docs/RECONOCIMIENTO-LSEC.md).

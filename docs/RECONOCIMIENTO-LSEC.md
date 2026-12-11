@@ -1,5 +1,171 @@
 # Reconocimiento de señas LSEC
 
+## Fase 4 · seguimiento, adquisición privada y entrenamiento
+
+El 9 de diciembre de 2026 el quiosco alcanzó **19,30 FPS efectivos de mediana**, frente a 13,21 en la fase 2 y 14,06 en la fase 3 en el mismo ensayo. En la modalidad libre, la latencia p95 desde el envío del cuadro al worker hasta el cambio de feedback visible fue de **135,8 ms**, con 16 cambios observados. La medición incluye la respuesta del motor y dos callbacks de animación. La latencia física desde la exposición del sensor hasta la pantalla requiere instrumentación externa. [Resultados y evidencias](resultados-fase4-lsec.json)
+
+| Compilación | FPS efectivos por toma | Mediana FPS | Worker p95 | Petición HTTP p95 | Feedback visual p95 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Fase 2 | 12,02 · 15,03 · 13,29 · 13,13 | 13,21 | 112,0 ms | 101,8 ms | 189,9 ms |
+| Fase 3 | 14,91 · 14,65 · 13,45 · 13,47 | 14,06 | 108,4 ms | 59,8 ms | 193,0 ms |
+| Fase 4 | 19,60 · 19,63 · 18,60 · 19,00 | **19,30** | **81,7 ms** | **55,0 ms** | **135,8 ms** |
+
+Se alternaron seis lanzamientos de Chrome en orden 2–3–4–4–3–2 con el mismo vídeo real HOLA, resolución de entrada 640 × 480, ventana 1280 × 800, backend, delegado gráfico y equipo. El cambio deliberado de delegado para pose forma parte del tratamiento de la fase 4. En cada lanzamiento se hizo una toma sin esqueleto y otra con él. Los doce intentos devolvieron HOLA. La diferencia histórica de 24,97 a unos 12 FPS no se reprodujo entre fases bajo estas condiciones. Los archivos históricos no permiten atribuirla a un cambio concreto de la fase 3. La fase 4 supera la línea base emparejada. El objetivo preferente de 30 FPS sigue abierto.
+
+### Qué consume tiempo
+
+En fase 3 los temporizadores de las llamadas de MediaPipe dieron medias de 53,0 ms para pose, 45,0 para manos y 37,7 para rostro cuando se ejecutaba. Incluyen la inicialización de los grafos en su primera llamada. El dibujo de esqueleto promedió 0,06 ms y el envío del render del avatar 1,47 ms. Estas llamadas miden tiempo de pared en JavaScript. El trabajo asíncrono de GPU puede terminar después. La transferencia al worker y la entrega de vuelta estuvieron por debajo de 1 ms en p95 en las tres fases.
+
+La fase 4 ejecuta pose en un worker auxiliar de CPU y mantiene manos y rostro en el worker principal de visión con aceleración de GPU cuando está disponible. Un único cuadro en vuelo conserva imagen, tiempo y correspondencia de ambas manos con el torso. El recorte facial de frecuencia solo se aplica durante ejecución manual a guías que declaran explícitamente que el rostro es opcional. Durante la búsqueda sin manos se conserva el sondeo de encuadre. La práctica libre y las referencias de requisito facial desconocido miden el rostro en cada cuadro con manos. Un fallo del worker de pose activa el detector local. Los dispositivos con menos de cuatro hilos lógicos usan la ruta secuencial. La prueba exploratoria con todos los detectores en CPU dio 9,09 FPS.
+
+En el navegador del ensayo, el posprocesamiento conjunto de coordenadas y encuadre promedió 0,35 ms en la versión paralela. El avatar espejo presenta hasta 30 actualizaciones visuales por segundo, independientemente de la recogida de puntos. El envío de ventanas de reconocimiento avanza un índice sobre los cuadros vigentes. El DOM cambia cuando cambia el estado o el texto. Las sugerencias provisionales requieren resultados consistentes y el quiosco reserva las calificaciones educativas para referencias revisadas y calibradas.
+
+### Captura real y límites
+
+La cámara física se abrió en Windows y Chrome. OpenCV recibió 367 fotogramas en 12,02 segundos a 640 × 480, con cero lecturas fallidas, y liberó el dispositivo. Chrome recibió 90 callbacks de presentación de vídeo en 5,68 segundos con la cámara USB. El ensayo de recuperación interrumpió por software la pista de la cámara virtual, comprobó la reconexión inicial y verificó que una segunda interrupción liberaba la cámara con aviso. Queda pendiente desconectar físicamente un dispositivo externo durante una toma.
+
+En diez prácticas guiadas consecutivas se midieron 18,98 FPS de mediana y 152,1 ms en p95 de feedback. Las diez liberaron la cámara. Ninguna mostró nota educativa. El muestreo de memoria, CPU y motores de GPU está en el JSON. Esta sesión duró 104 segundos. Acreditar estabilidad durante una jornada, medir fugas lentas y caracterizar la latencia de otros equipos requiere ensayos más largos.
+
+Una segunda sesión de continuidad en el despliegue público completó 30 tomas libres consecutivas en 289 segundos. Las 30 devolvieron HOLA y liberaron la cámara, sin errores de página. La mediana fue de 17,20 FPS con los contadores diagnósticos activos. Entre la quinta y la trigésima toma se mantuvieron 2.203 nodos DOM, 117 listeners y cuatro documentos en los puntos de muestreo. El heap de la página tras recolección de basura pasó de 7,77 a 7,79 MB en ese intervalo. El ensayo no establece el comportamiento del heap WASM o del controlador gráfico durante una jornada.
+
+### Evidencia lingüística y adquisición
+
+El inventario, las guías y el banco DTW tienen los mismos SHA-256 que en la fase 3. Se volvieron a ejecutar sus dos lotes de diagnóstico. En el léxico, DTW acertó 8 de 20 conocidas y rechazó 5 de 7 ajenas. En el antiguo lote reservado acertó 2 de 5 conocidas y rechazó 5 de 5 ajenas. El informe conserva matriz y latencia por lote. Los errores de NEGRO, SIETE, TRES, MAMÁ y HERMANO y las sugerencias incorrectas de MAMÁ y MORADO siguen abiertos. El laboratorio permite revisar las dos referencias, las muestras, las interrupciones de seguimiento y el tramo temporal antes de etiquetar una diferencia como lingüística.
+
+El nuevo laboratorio de Windows recoge las 40 señas, restringe el acceso por SID, conserva el reparto, registra consentimiento, admite revisión de intervalos y exporta las muestras aprobadas. Las cinco arquitecturas pasaron un paso de optimización y una comparación numérica PyTorch–ONNX. Una prueba de infraestructura repitió el entrenamiento con idénticos pesos y abrió la cohorte de prueba después del congelamiento. No se incorporaron nuevas personas ni muestras externas, y no se publicaron pesos neuronales en el quiosco. Los objetivos macro de precisión, recall, F1 y rechazo de desconocidos siguen pendientes de la nueva cohorte. [Instalación, fuentes, adquisición y entrenamiento](LABORATORIO-LSEC.md)
+
+### Repetir el ensayo de rendimiento
+
+1. Ejecuta el backend público con el banco del informe y comprueba `http://127.0.0.1/api/ready`. Usa la misma versión de Chrome, tamaño de imagen, vídeo y aceleración para todos los recorridos. El SHA-256 del Y4M se conserva en el JSON.
+2. Prepara tres directorios `dist` separados. Usa `ca8e134` para la fase 2. Para reconstruir la fase 3, en una copia de `e677a20` aplica con `git apply` el archivo `frontend/app/tests/fixtures/perfil-fase3.patch` suministrado por la fase 4. Se verificó que el HTML y los seis módulos resultantes coinciden byte por byte con la instantánea anterior a la optimización. Compila cada versión con las mismas dependencias y los recursos públicos usados en el ensayo. Usa el directorio actual para la fase 4. La instalación con Bun y la compilación figuran en el README.
+3. Instala Playwright en un directorio de herramientas independiente y añade su `node_modules` a `NODE_PATH`. Desde la raíz del proyecto ejecuta el siguiente comando con las rutas locales de los tres builds y del vídeo autorizado.
+
+```powershell
+node frontend/app/scripts/comparar-rendimiento.cjs $videoY4m $salida $distFase2 $distFase3 $distFase4 2
+```
+
+El script escucha en loopback, instrumenta en memoria el JavaScript compilado y guarda seis informes JSON por separado. Para la serie guiada, inicia `node frontend/app/scripts/servir-perfil.cjs frontend/app/dist 4195` y, en otra terminal, ejecuta `node frontend/app/scripts/medir-reconocimiento.cjs $videoY4m $archivoJson http://127.0.0.1:4195 10 guiada`. La variable opcional `VISENA_PERFIL_GPU=1` recoge muestras de contadores Windows del proceso GPU de Chrome. Ese sondeo se realizó en la serie guiada separada.
+
+Desde `backend`, ejecuta `.\.venv\Scripts\python.exe -m scripts.resumir_rendimiento $salida $resumenJson` para recalcular las medianas, los p95 y los costes por etapa de las seis pasadas. Para una serie de continuidad, `VISENA_PERFIL_MEMORIA=1` registra documentos, nodos DOM, listeners y heap tras recolección de basura en la toma inicial y cada cinco tomas.
+
+Con el despliegue local activo, `node frontend/app/scripts/verificar-recuperacion.cjs $videoY4m $resultadoRecuperacion` repite las dos interrupciones de la pista y comprueba los estados y la liberación de la cámara.
+
+## Fase 3 · adquisición y evaluación por persona
+
+El piloto sigue utilizando el **vecino multirreferencia**. Se comparó con v2, v3, base4, consenso, contraste y una variante que combina DTW con perfiles anatómicos del inicio, centro y fin de cada seña. Se reutilizaron las capturas reales ya examinadas en la Fase 2. El lote léxico contiene 20 ejecuciones conocidas y siete ajenas. El antiguo lote reservado contiene cinco ejecuciones conocidas de tres clases y cinco ajenas, de una misma persona. La Fase 3 dispone de **cero ejecuciones nuevas** con identidad y permisos auditados. La matriz de las 40 señas, los resultados por persona y clase, las matrices de confusión, las abstenciones, los tiempos y los diagnósticos por fase están en [resultados-fase3-lsec.json](resultados-fase3-lsec.json).
+
+### Procedencia de datos
+
+| Fuente | Cobertura disponible y personas | Licencia o acceso | Muestras nuevas aceptadas |
+| --- | --- | --- | ---: |
+| [Diccionario Gabriel Román, CONADIS](https://www.consejodiscapacidades.gob.ec/diccionario-de-lengua-de-senas-ecuatoriano-gabriel-roman/) y [FENASEC](https://fenasec-ecu.wixsite.com/fenasec/diccionario) | Glosas y vídeos de referencia del inventario. Identidades por seña sin certificar para uso independiente. | Consulta documental. El proyecto exige autorización escrita para descarga o procesamiento. | 0 |
+| [Corpus AI-Ready 1.0.0](https://zenodo.org/records/21001360) y [publicación UPS](https://pure.ups.edu.ec/en/publications/an-ai-ready-ecuadorian-sign-language-corpus/) | 128 vídeos de frases con ELAN y 1.142 léxicos. Dos personas identificadas en el nivel de frases. El nivel léxico del lote carece de ID individual por clip. | CC BY 4.0. Las 14 referencias adicionales de cuatro clases ya forman parte del entrenamiento anterior. | 0 |
+| [Corpus AI-Ready 1.0.1](https://zenodo.org/records/21627229) | La edición repite los archivos base y añade subconjuntos de frutas. Solapamiento nuevo con el catálogo sin verificar. | Se conservan la versión y atribución del corpus. Se excluyeron archivos repetidos. | 0 |
+| [TUB Sign Language Corpus Collection](https://arxiv.org/abs/2508.05374) y [catálogo DFKI](https://github.com/DFKI-SignLanguage/TUB-Sign-Language-Corpus-Collection) | 41 vídeos ecuatorianos de noticieros, cinco intérpretes informados. Subtítulos del discurso oral. | El artículo marca CC para la colección ecuatoriana. Hace falta verificar el permiso por vídeo y anotar los límites de cada glosa con revisores LSEC. | 0 |
+| [Roboflow Ecuadorian Sign Language v1](https://universe.roboflow.com/ecuadorian-language-sign/ecuadorian-sign-language/dataset/1) | 1.602 imágenes de detección. La EPN informa hasta 40 clases en este recurso, incluidas letras y los números 1 a 10. Personas y correspondencia completa por etiqueta sin verificar. | CC BY 4.0 publicado. Las imágenes carecen de secuencia, trazabilidad individual y límites temporales. | 0 |
+| [Tesis EPN sobre preparación de datos](https://bibdigital.epn.edu.ec/handle/15000/27839) y [EELAI](https://github.com/patosan677/Componente-EELAI-EPN-Ecuador-Labelize-AI) | Canalización para vídeo, anotación ELAN y aumento. El repositorio indica que excluye los datos reales. | Acceso al texto y al código. Glosas, permisos y trazabilidad del material audiovisual sin verificar. | 0 |
+| [Tesis UPS](https://dspace.ups.edu.ec/handle/123456789/32820) | Prototipo LSTM para frases básicas. Mapeo de glosas y personas de las tomas adicionales sin verificar. | Publicación accesible. No se verificó un paquete descargable de tomas adecuado al catálogo. | 0 |
+| [Universidad Católica de Cuenca](https://killkana.ucacue.edu.ec/index.php/killkana_tecnico/en/article/download/284/347/1062?inline=1) | Aplicación de lectoescritura. Incluye material de un diccionario chileno. | Se excluyó como fuente de etiquetas LSEC. | 0 |
+| [Universidad Técnica de Manabí](https://www.utm.edu.ec/inclusion/index.php/servicios/apoyo-educativo/glosario-de-lengua-de-senias-ecuatorianas-lsec) y [prototipo derivado](https://github.com/GSCMgitHub/Reconocimiento-de-lenguaje-de-gestos-EC) | Glosario audiovisual que incluye ANARANJADO Y DORADO. Intervalos individuales y seudónimos sin verificar. | Consulta pública. Las fichas consultadas carecen de una licencia explícita para incorporar las tomas. | 0 |
+| [Búsqueda de conjuntos en Hugging Face](https://huggingface.co/datasets?search=Ecuadorian%20Sign%20Language) | No se localizó un banco audiovisual ecuatoriano apto. El conjunto [magarcd/LSE](https://huggingface.co/datasets/magarcd/LSE) corresponde a lengua de signos española. | Excluido por lengua. | 0 |
+
+### Geometría y feedback
+
+MediaPipe entrega puntos normalizados y coeficientes faciales. El motor actual mide flexión 3D, separación de dedos y oposición del pulgar, orientación de la palma, muñecas respecto de hombros, índice respecto de nariz, recorrido y separación entre muñecas. Las ausencias permanecen enmascaradas. La variante `fases` mide, además, la mediana durante cada tercio temporal con cobertura suficiente y combina su distancia con DTW en proporción 25:75. Mantiene la lateralidad documentada y usa la componente facial únicamente cuando la referencia la exige. La segmentación y el margen público se conservan. El reparto en tercios es un descriptor experimental. Puede penalizar una ejecución cuyo tramo principal se desplaza dentro del intervalo.
+
+El comparador registra las distancias antes de aplicar la abstención y desglosa la desviación frente a las guías canónicas por dedo, orientación, ubicación, trayectoria, coordinación y expresión cuando existe señal. Estos contrastes localizan qué pista o fase contribuye al desacuerdo. Confirmar la causa lingüística de un error requiere revisar los intervalos y variantes con señantes. Para repetir el diagnóstico, pasa `--anatomia` a `scripts.comparar_motores`. El JSON registra valores ausentes como `null` y distingue las distancias a la guía documental de los candidatos del banco.
+
+En la captura continua, el cliente cuenta los nuevos cuadros con manos conforme llegan, evitando recorrer de nuevo toda la captura en cada consulta. Se conserva una petición en curso, ventana máxima de 2,4 s, paso de 500 ms y reinicio de evidencia tras 350 ms sin manos. El nombre provisional sigue exigiendo dos decisiones concordantes. La práctica guiada compara directamente con la referencia elegida. La interfaz distingue calidad de captura y similitud por aspecto. La nota educativa y el feedback direccional específico siguen sujetos a revisión y calibración LSEC. Si la pista de la cámara termina inesperadamente, Viseña descarta la toma interrumpida e intenta abrir la cámara una vez. Si el nuevo flujo también termina, regresa a la guía con un aviso.
+
+### Laboratorio privado
+
+Desde `backend`, usa la instalación Python del proyecto con `requirements-extraction.txt`. Ejecuta el laboratorio bajo una cuenta de operador autorizada con una carpeta privada fuera del repositorio, fuera de las carpetas servidas y fuera de la sincronización pública. Configura en el sistema operativo permisos de lectura y escritura para las cuentas autorizadas y usa almacenamiento cifrado. Separa el registro que relaciona identidades y seudónimos. Registra permiso para puntos, coeficientes faciales, finalidad, retención y retirada antes de cada sesión. El laboratorio registra la confirmación y hora del consentimiento, muestra la imagen solo en memoria y guarda coordenadas y metadatos de sesión. El quiosco carece de acceso al laboratorio y al banco.
+
+```powershell
+# Seudónimos de ejemplo para ilustrar la asignación, no corresponden a participantes.
+$python = '.venv/Scripts/python.exe'
+$banco = Join-Path $env:LOCALAPPDATA 'VisenaLab'
+& $python -m scripts.cohorte_lsec asignar $banco --entrenamiento p01 p02 p03 p04 p05 p06 p07 p08 p09 --validacion p10 p11 p12 --prueba p13 p14 p15
+& $python -m scripts.banco_lsec referencia
+& $python -m scripts.banco_lsec referencia ref-hola --abrir
+& $python -m scripts.banco_lsec capturar $banco --clase ref-hola --grupo p01 --sesion p01-s01 --licencia 'Uso interno autorizado por el participante' --consentimiento --tomas 6 --condicion 'luz frontal, distancia habitual'
+# Para gestos ajenos, usa --negativa ajena, cotidiana, transicion o incompleta en lugar de --clase.
+& $python -m scripts.banco_lsec aprobar (Join-Path $banco 'ID.muestra') --revisor rev01 --variante 'Variante confirmada por el revisor'
+# Si hace falta corregir el segmento, añadir --inicio 3 --fin 22 con los índices verificados.
+& $python -m scripts.banco_lsec rechazar (Join-Path $banco 'OTRO-ID.muestra') --revisor rev01 --motivo 'Oclusión'
+& $python -m scripts.banco_lsec exportar $banco
+& $python -m scripts.cohorte_lsec cobertura (Join-Path $banco 'muestras.json') (Join-Path $banco 'cobertura.json')
+```
+
+ESPACIO inicia o termina cada toma. La vista avisa por poca luz, mano al borde, manos ausentes o torso sin detectar. ESC permite salir o mantener pendiente una revisión. La vista de revisión reproduce el esqueleto, y la aprobación exige un revisor y cobertura para las positivas. Una toma rechazada puede repetirse desde el mismo comando de captura. Para negativas, distribuye las cuatro categorías entre las cohortes y documenta la incidencia de variantes y condiciones. El objetivo es 2.160 positivas de entrenamiento, 720 de validación y 720 de prueba, más negativas en cada partición. Los objetivos de adquisición admiten revisión metodológica si cambia el número de participantes.
+
+Para importar, usa `scripts.banco_lsec importar MANIFIESTO BANCO` con JSON del contrato `Attempt` junto al manifiesto. Cada fila contiene `archivo`, `esperada` (ID canónico o `null`), `negativa` cuando corresponda, `grupo`, `sesion`, `particion`, `origen`, `licencia`, `video_sha256` y `permiso`. Los intervalos de ELAN se extraen con `scripts.corpus_elan`. Las tomas entran pendientes incluso si la fila de origen trae una aprobación externa. La auditoría comprueba duplicados exactos de trayectorias y cruces por persona, sesión y vídeo. El operador debe verificar que los seudónimos de proyectos distintos representen personas distintas y revisar vídeos recodificados. Para atender retiradas, el custodio debe retirar el par de archivos de cada toma afectada, exportar de nuevo, regenerar bancos y modelos derivados y aplicar la política de retención a las copias.
+
+### Entrenamiento y prueba final
+
+```powershell
+$manifiesto = Join-Path $banco 'muestras.json'
+& $python -m scripts.entrenar_lsec entrenar $manifiesto (Join-Path $banco 'temporal.json') (Join-Path $banco 'validacion-temporal.json')
+& $python -m scripts.entrenar_lsec entrenar $manifiesto (Join-Path $banco 'estatico.json') (Join-Path $banco 'validacion-estatico.json') --estatico
+# Ejecutar con el candidato elegido por validación, los parámetros congelados y el conjunto de prueba autorizado.
+& $python -m scripts.entrenar_lsec evaluar $manifiesto (Join-Path $banco 'temporal.json') (Join-Path $banco 'prueba-temporal.json')
+```
+
+Los entrenadores NumPy comparan prototipos de medianas con perfil estático central o temporal enmascarado. El proceso comprueba cobertura de las 40 clases, ajusta el margen y la distancia máxima en validación y requiere al menos 95 % de rechazo de ajenas observado en esa partición para emitir un candidato útil. Mantiene las capturas reservadas sin abrir durante el entrenamiento. El artefacto incluye huellas de las entradas y del modelo. La prueba vuelve a verificar particiones, duplicados y huellas antes de evaluar. El comparador permite probar el mismo manifiesto con v2, v3, base4 y vecino. Para comparar un DTW reconstruido con la nueva cohorte, compila las tomas aprobadas con `scripts.banco_lsec compilar` y selecciona el archivo con `VISENA_LSEC_VARIANTES` en el proceso de evaluación. La publicación sigue siendo una decisión posterior a la prueba final.
+
+GRU y LSTM pueden modelar el orden y las pausas con estado recurrente. Una TCN puede evaluar ventanas en paralelo. El aprendizaje métrico y un híbrido con veto DTW necesitan negativos bien revisados y variantes de personas distintas. La transferencia puede inicializar un extractor sin trasladar etiquetas léxicas. Estas arquitecturas quedan pendientes de entrenamiento y comparación sobre la nueva cohorte. Se mantiene MediaPipe como extractor y NumPy como primera referencia reproducible. PyTorch permite evaluar modelos secuenciales y exportarlos a ONNX si los resultados y la latencia justifican el cambio. [GRU](https://docs.pytorch.org/docs/main/generated/torch.nn.GRU.html) · [Exportación ONNX](https://docs.pytorch.org/docs/stable/onnx)
+
+El aumento queda desactivado para los resultados de esta fase. Tras congelar los grupos, se pueden probar cambios pequeños de escala y tiempo, ruido y pérdida parcial de puntos exclusivamente en entrenamiento. El revisor debe autorizar reflexión y transformaciones de perspectiva por clase y variante. La comparación de arquitecturas y aumentos se hace sobre validación. La prueba final se abre después de congelar la selección. Para estimar la incertidumbre, el comparador usa bootstrap por persona con al menos tres personas y etiqueta como indefinidos los intervalos que carecen de soporte.
+
+### Comparación y diagnóstico sobre los lotes anteriores
+
+Las columnas macro promedian únicamente clases conocidas presentes en el lote. Una clase presente sin predicciones aporta cero al promedio de precisión. Las latencias del motor excluyen cámara y red. La variante `fases` no aumentó los aciertos conocidos ni el rechazo de ajenas y requirió más tiempo. En el diagnóstico convirtió TRES → DOS en una abstención, pero aceptó una MAMÁ como BUENOS DÍAS donde vecino se había abstenido. En el lote antiguo reservado, `fases` y vecino coincidieron en las diez decisiones.
+
+| Motor | Macro P / R / F1 diagnóstico | Rechazo diagnóstico | Macro P / R / F1 antiguo reservado | Rechazo antiguo reservado |
+| --- | --- | --- | --- | --- |
+| v2 | 23,9 / 31,6 / 25,4 % | 4/7 | 33,3 / 33,3 / 33,3 % | 4/5 |
+| v3 | 14,9 / 21,1 / 16,7 % | 6/7 | 0 / 0 / 0 % | 5/5 |
+| base4 | 25,4 / 31,6 / 27,2 % | 5/7 | 33,3 / 33,3 / 33,3 % | 5/5 |
+| vecino | 36,0 / 39,5 / 36,0 % | 5/7 | 33,3 / 33,3 / 33,3 % | 5/5 |
+| consenso | 25,4 / 31,6 / 27,2 % | 5/7 | 33,3 / 33,3 / 33,3 % | 5/5 |
+| contraste | 36,0 / 39,5 / 36,0 % | 5/7 | 33,3 / 33,3 / 33,3 % | 5/5 |
+| fases | 38,6 / 39,5 / 37,7 % | 5/7 | 33,3 / 33,3 / 33,3 % | 5/5 |
+
+| Caso | Evidencia de las tomas reales | Revisión pendiente |
+| --- | --- | --- |
+| NEGRO → CUATRO | Flexión, palma y ubicación se acercaron más a CUATRO en los tres tercios. El recorrido en el centro y el final se acercó más a NEGRO. | Verificar el intervalo anotado y la variante de NEGRO. |
+| SIETE → CUATRO | Faltó cobertura de la mano izquierda en las tres fases de comparación con la guía bimanual. | Distinguir pérdida de rastreo, recorte y variante válida. |
+| TRES → DOS | Los dedos se acercaron más a TRES y la palma a DOS en las tres fases. El perfil temporal dejó el resultado ambiguo. | Medir separación de dedos, orientación y rechazo en nuevas personas. |
+| MAMÁ → BUENOS DÍAS | En la toma reservada aceptada como BUENOS DÍAS, las pistas canónicas de MAMÁ carecieron de una fase comparable. En la otra MAMÁ, las distancias a PAPÁ y MAMÁ quedaron dentro del margen de ambigüedad. | Revisar lateralidad, borde de segmento y ubicación respecto al rostro. |
+| HERMANO | En la toma reservada, HERMANO quedó primero con distancia 1,088, superior al límite 1,0. La mano izquierda alcanzó cobertura de fase únicamente en el centro de la comparación documental. | Revisar cobertura bimanual y distancia por variante con nuevas tomas. |
+| Ajena → MORADO y ajena → MAMÁ | La primera compartió ubicación con MORADO y tuvo desviación de orientación en los tres tercios. La segunda compartió flexión con MAMÁ, con diferencias de ubicación y amplitud. | Recopilar negativos difíciles y calibrar sus vetos en validación. |
+| Abstenciones conocidas | Vecino acertó 8/20 en diagnóstico y 2/5 en el antiguo reservado. En este último hubo dos abstenciones conocidas y una sustitución. | Revisar límites temporales y cobertura por variante antes de ajustar los umbrales. |
+
+Las pruebas automatizadas cubren reparto, duplicados, importación, entrenamiento con fixtures, abstención y manejo de pérdida de cámara. El ensayo del navegador usó una grabación real de HOLA reproducida en Chrome, y la recuperación se verificó provocando el evento de fin de la pista virtual. La prueba directa con la webcam física fue de adquisición en memoria y liberación del dispositivo, sin toma firmada ni inferencia. El diagnóstico histórico y las pruebas de integración no entrenaron el prototipo supervisado.
+
+### Criterios de aceptación
+
+| Objetivo | Esperado | Resultado | Evidencia | Estado |
+| --- | --- | --- | --- | --- |
+| Catálogo | 40 IDs y glosas originales | 40. Huella del inventario `aa190647ddcb3eb437d98a8cef630991a7c491686b9a0cf258a7857946d6432d` | Validación del catálogo y matriz por ID | Cumplido |
+| Adquisición propia | 15 personas, 3.600 positivas y negativas | 0 personas nuevas y 0 tomas nuevas aprobadas | Matriz y registro de fuentes | Pendiente |
+| Cobertura final | 40 señas de personas nuevas | 0/40. El antiguo reservado cubrió 3/40 | Lotes y protocolo de cohortes | Pendiente |
+| Precisión macro | ≥95 % | 36,0 % en diagnóstico previo reutilizado | Vecino, 19 clases conocidas en diagnóstico | Pendiente de prueba final |
+| Recall macro | ≥90 % | 39,5 % en diagnóstico previo reutilizado | Vecino | Pendiente de prueba final |
+| F1 macro | ≥92 % | 36,0 % en diagnóstico previo reutilizado | Vecino | Pendiente de prueba final |
+| Rechazo de ajenas | ≥95 % | 5/7 en diagnóstico y 5/5 en el antiguo reservado | Vecino | Pendiente de prueba final |
+| Feedback en vivo | Estados verificables sin nota definitiva hasta calibración | Las últimas pasadas mostraron manos, análisis y resultado final. La guía quedó sin nota. El nombre provisional se verificó en la prueba automatizada de ventanas concordantes y apareció en una pasada virtual anterior, con frecuencia variable | Chrome con vídeo LSEC real reproducido por cámara virtual y pruebas de interfaz | Verificación parcial |
+| Rendimiento | 30 FPS efectivos y p95 visual <150 ms | 12,2–12,6 FPS efectivos medianos y p95 del worker de 120,0–126,7 ms. El p95 desde solicitud del cuadro hasta actualización aproximada del DOM fue de 157–308 ms | Chrome con cámara virtual. La webcam física entregó 319 fotogramas en 10,02 s a 640 × 480 durante una prueba de adquisición | FPS por debajo del objetivo. Pendiente en hardware de destino |
+| Latencia física a pantalla | Medición de extremo a extremo | Aún sin medición sincronizada desde exposición hasta presentación | Ensayo pendiente con estímulo visible y reloj de referencia | Pendiente |
+| Sesión prolongada | Ocho horas con cámara en el quiosco | Sin jornada completa medida | Instrumentación de ensayo disponible | Pendiente |
+
+Para medir la latencia física, filma una señal temporal visible y la pantalla del quiosco con un reloj de referencia común. Mide por separado el intervalo hasta la vista de cámara y el intervalo hasta el feedback visible. Registra versión de la aplicación, hardware, cámara, resolución, estado de aceleración, condiciones de luz y cargas simultáneas. Repite en guía y reconocimiento libre, incluida una jornada de ocho horas con interrupciones controladas. Para reproducir el ensayo virtual necesitas Chrome, Playwright en el entorno de Node y un vídeo Y4M autorizado de la seña. El script mide tiempos del worker, actualización aproximada del DOM y estados mostrados.
+
+```powershell
+node frontend/app/scripts/medir-reconocimiento.cjs C:/datos/hola.y4m C:/datos/chrome-libre.json http://127.0.0.1/ 3 libre
+node frontend/app/scripts/medir-reconocimiento.cjs C:/datos/hola.y4m C:/datos/chrome-guiada.json http://127.0.0.1/ 3 guiada
+```
+
 ## Fase 2 · reconocimiento multirreferencia
 
 **Decisión de despliegue del 8 de diciembre de 2026.** El quiosco utiliza el vecino más cercano entre referencias LSEC, con abstención por calidad, distancia o ambigüedad. En el lote diagnóstico identifica 8 de 20 ejecuciones conocidas frente a 4 del motor 3. En el señante reservado identifica las dos ejecuciones de PAPÁ y rechaza los cinco gestos ajenos. Confunde una MAMÁ con BUENOS DÍAS y se abstiene ante la segunda MAMÁ y el único HERMANO. Estos resultados respaldan su uso en un piloto supervisado. La validación independiente cubre tres de las cuarenta clases. [Resultados por muestra, clase y motor](resultados-fase2-lsec.json)

@@ -56,7 +56,7 @@ def test_entrenamiento_y_decision_por_clase(tmp_path, monkeypatch):
         assert len(r.candidatas) == len({c.id_referencia for c in r.candidatas})
         assert resumen["version"] in r.version_motor
     monkeypatch.setenv("VISENA_LSEC_MOTOR", "v3")
-    assert recognize_public(toma, catalogo).version_motor == "lsec-dtw-3"
+    assert recognize_public(toma, catalogo).version_motor == "lsec-dtw-5/base"
     filas[-1]["grupo"] = "a"
     manifiesto.write_text(json.dumps(filas))
     with pytest.raises(ValueError, match="Fuga"):

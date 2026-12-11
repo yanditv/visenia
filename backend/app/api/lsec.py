@@ -109,7 +109,10 @@ def evaluation_endpoint(
     segmentar: bool = False,
     catalog: Catalog = Depends(available_catalog),
 ):
-    result = evaluate(attempt, catalog, segmentar)
+    try:
+        result = evaluate(attempt, catalog, segmentar)
+    except CatalogError:
+        raise HTTPException(503, detail={"codigo": "motor_no_disponible"}) from None
     if attempt.modo == "kiosco" and result.ejecucion:
         result.ejecucion.frames_ejecucion = []
     return result

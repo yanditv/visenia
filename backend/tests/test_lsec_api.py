@@ -178,9 +178,9 @@ def test_drafts_grade_similarity_without_publishing_or_awarding_a_verdict(
         "/api/v1/lsec/evaluaciones?segmentar=true",
         json=attempt(frames(0.2), id_referencia="ref-hola"),
     ).json()
-    assert shifted["similitud"]["id_referencia"] == "ref-hola"
-    assert 0 < shifted["similitud"]["puntaje"] < 100
-    assert shifted["similitud"]["por_parametro"][PARAMETERS[2]] < 50
+    # This take exactly matches the other class. The selected lesson cannot grant credit.
+    assert shifted["motivo"] == "configuracion_incompatible"
+    assert shifted["similitud"] is None and shifted["ejecucion"] is None
     missing = frames()
     for frame in missing:
         del frame["mano_derecha"]
@@ -324,7 +324,9 @@ def test_guided_segmentation_uses_the_practicing_hand(client, side):
         frame["timestamp_ms"] = i * 40
         frame[f"mano_{other}"] = points
         if 8 <= i < 16:
-            frame[f"mano_{side}"] = points
+            frame[f"mano_{side}"] = (
+                [dict(p, x=1 - p["x"]) for p in points] if side == "izquierda" else points
+            )
     result = (
         api.post(
             "/api/v1/lsec/evaluaciones?segmentar=true",

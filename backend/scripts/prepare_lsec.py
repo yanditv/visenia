@@ -119,8 +119,26 @@ def landmark_frame(bgr, ts, index, models, previous):
     return frame, previous
 
 
-def read_video(path):
+class RevisionImagen:
+    """Cuenta nuevas exposiciones sin almacenar video ni enviar la huella del fotograma."""
+
+    def __init__(self):
+        self.recientes = []
+        self.revision = 0
+
+    def observar(self, bgr):
+        from zlib import crc32
+
+        huella = crc32(cv2.resize(bgr, (16, 12), interpolation=cv2.INTER_AREA).tobytes())
+        if huella not in self.recientes:
+            self.recientes = [*self.recientes[-3:], huella]
+            self.revision += 1
+        return self.revision
+
+
+def read_video(path, *, observar_origen=True):
     frames = []
+    origen = RevisionImagen()
     with ExitStack() as stack:
         video = cv2.VideoCapture(str(path))
         stack.callback(video.release)
@@ -141,6 +159,8 @@ def read_video(path):
             frame, previous = landmark_frame(
                 bgr, ts, len(frames), (pose_detector, hand_detector, face_detector), previous
             )
+            if observar_origen:
+                frame["origen_frame"] = origen.observar(bgr)
             frames.append(frame)
     if len(frames) < 4:
         raise ValueError("Menos de cuatro cuadros decodificables.")
@@ -148,7 +168,7 @@ def read_video(path):
 
 
 def draft(path, source, override):
-    frames, width, height, fps = read_video(path)
+    frames, width, height, fps = read_video(path, observar_origen=False)
     if override:
         start, end, side = (override[key] for key in ("inicio", "fin", "mano_dominante"))
         if not 0 <= start < end < len(frames):

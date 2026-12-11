@@ -457,7 +457,8 @@ export class VrmAvatarViewer {
       this.animationFrame = requestAnimationFrame(animate);
       if (now > 0) {
         if (now + 0.5 < nextDraw) return;
-        nextDraw = Math.max(nextDraw + 1000 / 60, now);
+        const intervalo = 1000 / (this.mirrored ? 30 : 60);
+        nextDraw = now + intervalo - (Math.max(0, now - nextDraw) % intervalo);
       }
       this.renderFrame();
     };

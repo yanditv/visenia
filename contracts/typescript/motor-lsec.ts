@@ -224,7 +224,38 @@ export function evaluarLocal(
     plantilla.mano_dominante === "ambas"
       ? ["izquierda", "derecha"]
       : [plantilla.mano_dominante];
-  let movimientoIncompleto = false;
+  const revisiones = user.map((f) => f.origen_frame);
+  const tieneOrigen = revisiones.some((v) => v !== undefined);
+  const congelada =
+    tieneOrigen &&
+    (revisiones.some(
+      (v, i) =>
+        !Number.isSafeInteger(v) ||
+        v! < 0 ||
+        (i > 0 && v! < revisiones[i - 1]!),
+    ) ||
+      new Set(revisiones).size < 4 ||
+      revisiones.at(-1) === revisiones[Math.floor(user.length / 2)]);
+  const duracion = (frames: FrameCaptura[]) =>
+    frames.at(-1)!.timestamp_ms - frames[0].timestamp_ms;
+  const arcos = lados.map(() => ({ fuerza: 0, suficiente: false }));
+  const mediana = (v: number[]) =>
+    percentil(
+      [...v].sort((a, b) => a - b),
+      0.5,
+    );
+  function fases(pista: number[][], col: number, escala: number) {
+    const eje = pista.map((v) => v[col] / escala);
+    let cursor = 0;
+    const centros = Array.from({ length: 4 }, (_, i) => {
+      const ancho = Math.floor(eje.length / 4) + Number(i < eje.length % 4);
+      cursor += ancho;
+      return mediana(eje.slice(cursor - ancho, cursor));
+    });
+    const pasos = eje.slice(1).map((v, i) => v - eje[i]),
+      centro = mediana(pasos);
+    return { centros, ruido: mediana(pasos.map((v) => Math.abs(v - centro))) };
+  }
   for (const [i, nombre] of parametros.entries()) {
     if (i === 4) {
       const keys = plantilla.blendshapes_clave;
@@ -258,21 +289,34 @@ export function evaluarLocal(
         return v.map((x, j) => x * signos[j]);
       };
       const usuario = (f: FrameCaptura) => manual(f, intento, observados[k], i);
-      if (i < 3 && plantilla.movimiento_dinamico === true) {
-        const amplitud = (frames: FrameCaptura[], extraer: typeof muestra) => {
-          const filas = frames.map(extraer).filter((v): v is number[] => !!v);
-          return (
-            filas[0]?.map((_, j) => {
-              const eje = filas.map((v) => v[j]).sort((a, b) => a - b);
-              return percentil(eje, 0.9) - percentil(eje, 0.1);
-            }) ?? []
-          );
-        };
-        const esperado = amplitud(ref, muestra),
-          observado = amplitud(user, usuario);
-        movimientoIncompleto ||= esperado.some(
-          (v, j) => v >= [0.24, 0.65, 0.35][i] && observado[j] < 0.35 * v,
-        );
+      if (i < 3) {
+        const a = pista(ref, muestra),
+          b = pista(user, usuario);
+        if (a && b)
+          for (let j = 0; j < a[0].length; j++) {
+            const plantillaFase = fases(a, j, [0.1, 0.35, 0.25][i]);
+            const usuarioFase = fases(b, j, [0.1, 0.35, 0.25][i]);
+            const diferencias = (v: number[]) =>
+              v.flatMap((x, k) => v.slice(k + 1).map((y) => y - x));
+            const objetivos = diferencias(plantillaFase.centros);
+            for (const arco of objetivos) {
+              const fuerza = Math.abs(arco) / (1 + plantillaFase.ruido);
+              if (fuerza <= arcos[k].fuerza) continue;
+              const observado = Math.max(
+                ...diferencias(usuarioFase.centros).map(
+                  (v) => v * Math.sign(arco),
+                ),
+              );
+              arcos[k] = {
+                fuerza,
+                suficiente:
+                  observado >=
+                  Math.max(0.35 * Math.abs(arco), 2 * usuarioFase.ruido),
+              };
+              if (Math.abs(arco) <= Math.max(0.08, 3 * plantillaFase.ruido))
+                arcos[k].suficiente = true;
+            }
+          }
       }
       let origen: number | undefined;
       if (i === 3) {
@@ -310,11 +354,22 @@ export function evaluarLocal(
       mediciones[key].estado === "datos_insuficientes" &&
       (i < 4 || plantilla.rostro_requerido === true),
   );
-  const incompleto = faltanPistas || movimientoIncompleto;
+  const movimientoIncompleto =
+    duracion(user) < 0.4 * duracion(ref) || arcos.some((a) => !a.suficiente);
+  const reposo = arcos.every((a) => a.fuerza <= 0.08);
+  const motivo = faltanPistas
+    ? null
+    : congelada
+      ? "captura_congelada"
+      : movimientoIncompleto
+        ? "movimiento_incompleto"
+        : reposo
+          ? "reposo"
+          : null;
+  const incompleto = faltanPistas || motivo !== null;
   const resultado: Evaluacion = {
-    motivo:
-      !faltanPistas && movimientoIncompleto ? "movimiento_incompleto" : null,
-    version_motor: "lsec-guia-4",
+    motivo,
+    version_motor: "lsec-guia-5",
     estado: incompleto ? "datos_insuficientes" : "sin_calibracion",
     version_catalogo: plantilla.version_catalogo,
     id_referencia: plantilla.id_referencia,

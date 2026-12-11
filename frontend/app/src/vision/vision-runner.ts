@@ -110,16 +110,18 @@ export class VisionRunner {
   async detect(
     video: HTMLVideoElement,
     timestamp: number,
-    manos: Manos = 'ambas'
+    manos: Manos = 'ambas',
+    rostroContinuo = true
   ): Promise<Detection> {
-    if (this.local) return this.local.detect(video, timestamp, manos);
+    if (this.local) return this.local.detect(video, timestamp, manos, undefined, rostroContinuo);
     if (!this.ready || !this.worker) throw new Error('El seguimiento requiere reiniciarse.');
     const image =
       typeof VideoFrame === 'function'
         ? new VideoFrame(video, { timestamp: Math.round(timestamp * 1000) })
         : await createImageBitmap(video);
     try {
-      return (await this.request({ kind: 'frame', image, timestamp, manos })).detection!;
+      return (await this.request({ kind: 'frame', image, timestamp, manos, rostroContinuo }))
+        .detection!;
     } catch (error) {
       this.stopWorker(new Error('Se interrumpió el detector de cámara.'));
       throw error;
