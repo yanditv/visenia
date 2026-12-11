@@ -22,6 +22,7 @@ export function crearDesglose(doc: Document, r: PracticaGuardada['resultado']) {
   const titulo = doc.createElement('summary');
   titulo.textContent = veredicto ? 'Evaluación calibrada por aspecto' : 'Similitud por aspecto';
   const lista = doc.createElement('dl');
+  const parciales: number[] = [];
   for (const key of Object.keys(etiquetas) as Parametro[]) {
     const fila = doc.createElement('div');
     const concepto = doc.createElement('dt');
@@ -30,6 +31,7 @@ export function crearDesglose(doc: Document, r: PracticaGuardada['resultado']) {
       const metrica = veredicto.parametros_evaluados[key];
       if (!metrica || evaluacion?.parametros[key]?.estado === 'no_aplica') continue;
       const parcial = evaluacion?.calibracion_aplicada?.por_parametro[key]?.puntaje;
+      if (parcial != null) parciales.push(parcial);
       dato.textContent =
         parcial == null
           ? estados[metrica.estado]
@@ -37,11 +39,24 @@ export function crearDesglose(doc: Document, r: PracticaGuardada['resultado']) {
     } else {
       const parcial = r.similitud?.por_parametro[key];
       if (parcial == null) continue;
+      parciales.push(parcial);
       dato.textContent = `${formato.format(parcial)}/100`;
     }
     concepto.textContent = etiquetas[key];
     fila.append(concepto, dato);
     lista.appendChild(fila);
+  }
+  const promedio = promedioTotal(parciales);
+  if (promedio !== null) {
+    const fila = doc.createElement('div');
+    fila.className = 'score-breakdown-total';
+    const etiqueta = doc.createElement('dt');
+    etiqueta.textContent = 'Promedio total';
+    const dato = doc.createElement('dd');
+    dato.textContent = `${formato.format(promedio)}/100`;
+    fila.append(etiqueta, dato);
+    lista.appendChild(fila);
+    titulo.textContent += ` · promedio total ${formato.format(promedio)}/100`;
   }
   if (evaluacion?.coordinacion_desviacion != null) {
     const fila = doc.createElement('div');
@@ -76,4 +91,10 @@ export function crearDesglose(doc: Document, r: PracticaGuardada['resultado']) {
   }
   detalle.appendChild(nota);
   return detalle;
+}
+
+/** Media de las puntuaciones por aspecto mostradas, redondeada a un decimal; `null` sin ninguna. */
+export function promedioTotal(parciales: number[]): number | null {
+  if (!parciales.length) return null;
+  return Math.round((parciales.reduce((a, b) => a + b, 0) / parciales.length) * 10) / 10;
 }

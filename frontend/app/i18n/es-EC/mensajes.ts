@@ -54,8 +54,6 @@ export const mensajes = {
   manoRespaldo: 'Demostración: mano abierta de respaldo',
   esqueletoReferencia: 'Esqueleto de referencia',
   encenderCamara: 'Encender cámara',
-  // Indicador visual en la cuenta: la toma espera a ver las dos manos en el encuadre.
-  esperandoEncuadre: '✋✋',
   camaraDetenida: 'Cámara detenida',
   detenerSimulacion: 'Detener Simulación',
   simulacionActiva: 'Modo Simulación Activo',

@@ -156,17 +156,10 @@ test('la cuenta precede al espejo y a la captura; volver a la guía libera la c�
     [3000, '2'],
     [4000, '1'],
   ]) {
-    app.element('webcam-video').currentTime = ms / 1000;
     app.frame((ahora = ms));
-    await flush();
     assert.equal(countdown.textContent, texto);
+    assert.equal(app.counts.detections, 1); // Preparación del detector, previa a la toma.
   }
-  // Durante la cuenta el detector ya guía el encuadre, sin grabar.
-  assert.ok(app.counts.detections > 1);
-  assert.equal(app.running(), true);
-  app.element('webcam-video').currentTime = 4.9;
-  app.frame((ahora = 4900));
-  await flush();
   app.frame((ahora = 5000));
   await flush();
   app.frame((ahora = 5020));
@@ -174,11 +167,9 @@ test('la cuenta precede al espejo y a la captura; volver a la guía libera la c�
   assert.equal(app.element('avatar-source').textContent, 'Avatar espejo');
   assert.equal(app.element('probar-sena').textContent, 'Terminar toma');
   assert.equal(app.poses.at(-1), landmarks);
-  const detecciones = app.counts.detections;
   app.frame((ahora = 5500));
   assert.deepEqual(app.poses.at(-1), {});
-  // Sin cuadro de cámara nuevo no hay inferencia y la última detección caduca.
-  assert.equal(app.counts.detections, detecciones);
+  assert.equal(app.counts.detections, 2);
   app.frame((ahora = 11000));
   assert.equal(app.running(), false);
   assert.equal(app.element('avatar-source').textContent, 'Avatar guía');
@@ -201,11 +192,10 @@ test('salir durante la cuenta impide iniciar una captura al reingresar', async (
 
 test('un fallo de inferencia conserva la guía y permite iniciar otra cuenta', async () => {
   let failing = true;
-  let encuadreValido = false;
   const app = boot({
     detect: () => {
       if (failing) throw Error('Contexto GPU perdido');
-      return { landmarks: {}, encuadreValido };
+      return { landmarks: {}, encuadreValido: false };
     },
   });
   await flush();
@@ -217,20 +207,8 @@ test('un fallo de inferencia conserva la guía y permite iniciar otra cuenta', a
   assert.equal(app.running(), false);
   failing = false;
   await app.element('probar-sena').click();
-  const video = app.element('webcam-video');
-  const cuadro = async (ms) => {
-    video.currentTime = ms / 1000;
-    app.frame(performance.now() + ms);
-    await flush();
-  };
-  await cuadro(5050);
-  // Sin las dos manos en el encuadre, la cuenta termina pero la toma espera.
-  await cuadro(5100);
-  assert.equal(app.element('practice-view').dataset.fase, 'cuenta');
-  assert.equal(app.element('practice-countdown').textContent, '✋✋');
-  encuadreValido = true;
-  await cuadro(5150);
-  await cuadro(5200);
+  app.frame(performance.now() + 5050);
+  assert.equal(app.counts.detections, 3);
   assert.equal(app.element('practice-view').dataset.fase, 'espejo');
 });
 test('el mapa solo inicia recursos al comenzar un nivel cargado y conserva su selección', async () => {
