@@ -36,6 +36,12 @@ const PALM_OUTLIER_RANGE = [0.6, 1.6] as const;
  * evaluación sigue usando la plantilla publicada del backend (`practica-lsec.ts`).
  */
 const GUIAS_ALTA_FPS_URL = '/data/guias-alta-fps-v1.json';
+/**
+ * Guías limpiadas sin conexión (`backend/scripts/extraer_guias_avatar.py`): una por seña, con
+ * `mano_*_world`, manos reasignadas, huecos cortos rellenos y suavizado sin desfase. Tienen
+ * prioridad sobre las de alta frecuencia; solo animan el avatar.
+ */
+const GUIAS_V2_URL = (id: string) => `/data/guias-v2/${encodeURIComponent(id)}.json`;
 
 interface GuiaAltaFps {
   ancho: number;
@@ -178,29 +184,42 @@ export function descartarManosDudosas(
       delete preview[i][side];
       delete preview[i][world];
     };
-    const palma = (i: number) => {
+    // Con `*_world`, una palma solo es atípica si lo es en la imagen y en 3D a la vez: al girar
+    // hacia la cámara se acorta solo en la imagen, y la escala 3D de MediaPipe varía sola en video
+    // de baja resolución; una detección errónea suele fallar en ambas medidas.
+    const plana = (i: number) => {
       const hand = preview[i][side];
       if (hand?.length !== 21) return undefined;
       const aspect = preview[i].imageAspect ?? 1;
       return Math.hypot((hand[9].x - hand[0].x) * aspect, hand[9].y - hand[0].y);
     };
-    const medidas: number[] = [];
-    for (let i = start; i <= end; i++) {
-      const medida = palma(i);
-      if (medida !== undefined && medida > 0) medidas.push(medida);
-    }
-    medidas.sort((a, b) => a - b);
-    const mediana = medidas[Math.floor(medidas.length / 2)];
-    if (mediana && medidas.length >= 5) {
+    const metrica = (i: number) => {
+      const w = preview[i][world];
+      if (preview[i][side]?.length !== 21 || w?.length !== 21) return undefined;
+      return Math.hypot(w[9].x - w[0].x, w[9].y - w[0].y, (w[9].z ?? 0) - (w[0].z ?? 0));
+    };
+    const atipica = (medida: (i: number) => number | undefined) => {
+      const medidas: number[] = [];
       for (let i = start; i <= end; i++) {
-        const medida = palma(i);
-        if (
-          medida !== undefined &&
-          (medida < mediana * PALM_OUTLIER_RANGE[0] || medida > mediana * PALM_OUTLIER_RANGE[1])
-        )
-          borrar(i);
+        const m = medida(i);
+        if (m !== undefined && m > 0) medidas.push(m);
       }
-    }
+      medidas.sort((a, b) => a - b);
+      const mediana = medidas[Math.floor(medidas.length / 2)];
+      return (i: number) => {
+        const m = medida(i);
+        return (
+          !!mediana &&
+          medidas.length >= 5 &&
+          m !== undefined &&
+          (m < mediana * PALM_OUTLIER_RANGE[0] || m > mediana * PALM_OUTLIER_RANGE[1])
+        );
+      };
+    };
+    const fueraPlana = atipica(plana);
+    const fueraMetrica = atipica(metrica);
+    for (let i = start; i <= end; i++)
+      if (fueraPlana(i) && (metrica(i) === undefined || fueraMetrica(i))) borrar(i);
     const cuadrosPorMs =
       (end - start) / Math.max(1, frames[end].timestamp_ms - frames[start].timestamp_ms);
     for (let i = start; i <= end;) {
@@ -293,9 +312,31 @@ export class CatalogoPlayerService {
   };
   private isLoaded: boolean = false;
   private guiasAltaFps?: Promise<Record<string, unknown>>;
+  private readonly guiasV2 = new Map<string, Promise<GuiaAltaFps | undefined>>();
 
-  /** Guía de alta frecuencia para `id`, o `undefined` si no existe o no se pudo leer. */
+  /** Guía por seña de `guias-v2`; un fallo de red se reintenta la próxima vez. */
+  private guiaV2(id: string): Promise<GuiaAltaFps | undefined> {
+    let pendiente = this.guiasV2.get(id);
+    if (!pendiente) {
+      pendiente = fetch(GUIAS_V2_URL(id), { signal: AbortSignal.timeout(10000) })
+        .then(async (response) => {
+          if (!response.ok) return undefined;
+          const guia: unknown = await response.json();
+          return esGuiaAltaFps(guia) ? guia : undefined;
+        })
+        .catch(() => {
+          this.guiasV2.delete(id);
+          return undefined;
+        });
+      this.guiasV2.set(id, pendiente);
+    }
+    return pendiente;
+  }
+
+  /** Mejor guía de animación para `id` (v2, luego alta frecuencia), o `undefined`. */
   private async guiaAltaFps(id: string): Promise<GuiaAltaFps | undefined> {
+    const v2 = await this.guiaV2(id);
+    if (v2) return v2;
     this.guiasAltaFps ??= fetch(GUIAS_ALTA_FPS_URL, { signal: AbortSignal.timeout(10000) })
       .then((response) => (response.ok ? response.json() : undefined))
       .then((doc) => (doc && typeof doc.guias === 'object' && doc.guias) || {})

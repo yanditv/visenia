@@ -1,5 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const load = require('./load-ts.cjs');
 const { CatalogoPlayerService } = load('src/catalogo/catalogo-service.ts');
 const { AnnotationService } = load('src/anotador/annotation-service.ts');
@@ -472,4 +474,105 @@ test('la transición del bucle mezcla la visibilidad en vez de apagar la muñeca
   // A mitad de la transición final (200 ms antes de reiniciar), la muñeca sigue visible.
   const { landmarks } = c.update(2100 - 100);
   assert.ok(landmarks.pose[0].visibility > 0.5, `visibilidad ${landmarks.pose[0].visibility}`);
+});
+
+test('la guía por seña de guias-v2 tiene prioridad y, si falta, se usa la de alta frecuencia', async (t) => {
+  const nivel = { id: 'ref-hola', glosa: 'HOLA', unidad_tematica: 1, estado: 'experimental' };
+  const plantilla = {
+    mano_dominante: 'izquierda',
+    captura: { frames: references[0].frames, ancho: 640, alto: 480 },
+  };
+  const v2 = {
+    glosa: 'HOLA',
+    fps: 15,
+    ancho: 482,
+    alto: 360,
+    segmentacion: { frame_inicio_sena: 1, frame_fin_sena: 3 },
+    frames: references[0].frames.slice(0, 5),
+  };
+  const montar = async (respuestaV2) => {
+    t.mock.restoreAll();
+    const pedidos = [];
+    t.mock.method(global, 'fetch', async (url) => {
+      pedidos.push(url);
+      if (url.endsWith('/catalogo')) return Response.json({ referencias: [nivel] });
+      if (url.endsWith('/referencias')) return Response.json([]);
+      if (url === '/data/guias-v2/ref-hola.json') return respuestaV2();
+      if (url.endsWith('/guias-alta-fps-v1.json')) return Response.json(guiasAltaFps);
+      return Response.json(plantilla);
+    });
+    const service = new CatalogoPlayerService();
+    await service.loadCatalog();
+    service.selectSena('ref-hola');
+    await service.cargarGuia();
+    return { guia: service.getSelectedSena(), pedidos };
+  };
+  const conV2 = await montar(() => Response.json(v2));
+  assert.equal(conV2.guia.frames.length, 5);
+  assert.equal(conV2.guia.segmentacion.frame_inicio_sena, 1);
+  assert.ok(!conV2.pedidos.some((u) => u.endsWith('/guias-alta-fps-v1.json')), 'no pide la v1');
+  const sinV2 = await montar(() => new Response('', { status: 404 }));
+  assert.equal(sinV2.guia.frames.length, guiasAltaFps.guias['ref-hola'].frames.length);
+  const invalida = await montar(() => Response.json({ frames: [] }));
+  assert.equal(invalida.guia.frames.length, guiasAltaFps.guias['ref-hola'].frames.length);
+  const caida = await montar(async () => {
+    throw new Error('sin red');
+  });
+  assert.equal(caida.guia.frames.length, guiasAltaFps.guias['ref-hola'].frames.length);
+});
+
+test('las guías v2 publicadas son puntos clave limpios con mano métrica y sin malla facial', () => {
+  const carpeta = path.join(__dirname, '../public/data/guias-v2');
+  const archivos = fs.existsSync(carpeta) ? fs.readdirSync(carpeta) : [];
+  for (const archivo of archivos.filter((a) => a.endsWith('.json'))) {
+    const guia = JSON.parse(fs.readFileSync(path.join(carpeta, archivo), 'utf8'));
+    const id = archivo.replace(/\.json$/, '');
+    assert.equal(guia.procesamiento?.version, 'guias-v2-conadis-lote1', `${id}: versión`);
+    assert.ok(guia.fps >= 14 && guia.ancho > 0 && guia.alto > 0, `${id}: metadatos`);
+    const { frame_inicio_sena: start, frame_fin_sena: end } = guia.segmentacion;
+    assert.ok(start >= 0 && start < end && end < guia.frames.length, `${id}: segmentación`);
+    let anterior = -1;
+    for (const f of guia.frames) {
+      assert.ok(f.timestamp_ms > anterior, `${id}: tiempos crecientes`);
+      anterior = f.timestamp_ms;
+      assert.ok(!('rostro' in f) && !('video' in f) && !('imagen' in f), `${id}: solo puntos`);
+      for (const lado of ['mano_izquierda', 'mano_derecha'])
+        if (f[lado]) {
+          assert.equal(f[lado].length, 21, `${id}: ${lado} completa`);
+          assert.equal(f[lado + '_world']?.length, 21, `${id}: ${lado}_world presente`);
+        }
+    }
+  }
+});
+
+test('con mano métrica, una palma que gira hacia la cámara no se descarta', () => {
+  const n = 20;
+  const frames = Array.from({ length: n }, (_, i) => ({ timestamp_ms: i * 67 }));
+  // En la imagen la palma se acorta a un tercio al girar; en 3D mide lo mismo.
+  const preview = frames.map((_, i) => ({
+    rightHand: manoPalma(i >= 8 && i <= 11 ? 0.03 : 0.1, 0.2),
+    rightHandWorld: manoPalma(0.08, 0),
+    imageAspect: 1,
+  }));
+  descartarManosDudosas(preview, frames, 0, n - 1);
+  assert.equal(preview.filter((p) => p.rightHand).length, n, 'ningún cuadro descartado');
+  // Sin `*_world` se mantiene la regla en la imagen.
+  const plano = frames.map((_, i) => ({
+    rightHand: manoPalma(i >= 8 && i <= 11 ? 0.03 : 0.1, 0.2),
+    imageAspect: 1,
+  }));
+  descartarManosDudosas(plano, frames, 0, n - 1);
+  assert.equal(plano.filter((p) => p.rightHand).length, n - 4);
+});
+
+test('con mano métrica, una palma atípica en la imagen y en 3D sí se descarta', () => {
+  const frames = Array.from({ length: 12 }, (_, i) => ({ timestamp_ms: i * 67 }));
+  const preview = frames.map((_, i) => ({
+    rightHand: manoPalma(i === 6 ? 0.03 : 0.1, 0.2),
+    rightHandWorld: manoPalma(i === 6 ? 0.03 : 0.08, 0),
+    imageAspect: 1,
+  }));
+  descartarManosDudosas(preview, frames, 0, 11);
+  assert.equal(preview[6].rightHand, undefined);
+  assert.equal(preview.filter((p) => p.rightHand).length, 11);
 });
