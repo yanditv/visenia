@@ -112,8 +112,24 @@ def asignar_manos(manos, pose, aspecto):
     return {lado: 0}
 
 
-def extraer_video(ruta, escala=1.0):
-    """Cuadros con pose, manos (imagen y world) y blendshapes a la frecuencia nativa."""
+def manos_externas(ruta):
+    """Manos de `manos_wilor.py` por índice de cuadro: las dos mayores de cada uno."""
+    datos = json.loads(Path(ruta).read_text(encoding="utf-8"))
+
+    def area(mano):
+        r = mano.get("recuadro") or [0, 0, 0, 0]
+        return (r[2] - r[0]) * (r[3] - r[1])
+
+    return {
+        c["frame_idx"]: sorted(c["manos"], key=area, reverse=True)[:2] for c in datos["cuadros"]
+    }
+
+
+def extraer_video(ruta, escala=1.0, externas=None):
+    """Cuadros con pose, manos (imagen y world) y blendshapes a la frecuencia nativa.
+
+    Con `externas` (de `manos_externas`), las manos vienen de ahí y no de MediaPipe Hand.
+    """
     import cv2
     import mediapipe as mp
 
@@ -138,16 +154,22 @@ def extraer_video(ruta, escala=1.0):
                 image_format=mp.ImageFormat.SRGB, data=cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
             )
             pose = pose_det.detect_for_video(imagen, ts)
-            manos = manos_det.detect_for_video(imagen, ts)
+            manos = None if externas is not None else manos_det.detect_for_video(imagen, ts)
             rostro = rostro_det.detect_for_video(imagen, ts)
             cuadro = {"frame_idx": indice, "timestamp_ms": ts}
             if pose.pose_landmarks:
                 cuadro["pose"] = _puntos(pose.pose_landmarks[0], True)
                 cuadro["pose_world"] = _puntos(pose.pose_world_landmarks[0], True)
-            imagen_manos = [_puntos(m) for m in manos.hand_landmarks]
+            if externas is not None:
+                propias = externas.get(indice, [])
+                imagen_manos = [m["imagen"] for m in propias]
+                world_manos = [m["world"] for m in propias]
+            else:
+                imagen_manos = [_puntos(m) for m in manos.hand_landmarks]
+                world_manos = [_puntos(m) for m in manos.hand_world_landmarks]
             for lado, i in asignar_manos(imagen_manos, cuadro.get("pose"), ancho / alto).items():
                 cuadro[f"mano_{lado}"] = imagen_manos[i]
-                cuadro[f"mano_{lado}_world"] = _puntos(manos.hand_world_landmarks[i])
+                cuadro[f"mano_{lado}_world"] = world_manos[i]
             if rostro.face_blendshapes:
                 cuadro["blendshapes_rostro"] = {
                     s.category_name: s.score for s in rostro.face_blendshapes[0]
@@ -485,6 +507,9 @@ def main():
     parser.add_argument("--ids", nargs="*", help="Solo estas referencias")
     parser.add_argument("--descargar", action="store_true", help="Descarga los videos que falten")
     parser.add_argument("--escala", type=float, default=1.0, help="Ampliación antes de detectar")
+    parser.add_argument(
+        "--manos", type=Path, help="Carpeta de <video>.manos.json (manos_wilor.py) en vez de Hand"
+    )
     args = parser.parse_args()
     lote = json.loads(args.lote.read_text(encoding="utf-8"))
     args.salida.mkdir(parents=True, exist_ok=True)
@@ -501,8 +526,17 @@ def main():
         if ruta is None:
             print(f"{rid}: falta el video {video_id}")
             continue
-        cuadros, ancho, alto, fps = extraer_video(ruta, args.escala)
+        externas = None
+        if args.manos:
+            archivo = args.manos / f"{ruta.stem}.manos.json"
+            if not archivo.exists():
+                print(f"{rid}: faltan las manos externas {archivo.name}")
+                continue
+            externas = manos_externas(archivo)
+        cuadros, ancho, alto, fps = extraer_video(ruta, args.escala, externas)
         guia = procesar(cuadros, ancho, alto, fps, ref)
+        if externas is not None:
+            guia["procesamiento"]["manos"] = "wilor-mini"
         (args.salida / f"{rid}.json").write_text(
             json.dumps(guia, ensure_ascii=False, separators=(",", ":")), encoding="utf-8"
         )
