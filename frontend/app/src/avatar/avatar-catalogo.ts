@@ -1,4 +1,4 @@
-export type CulturaAvatar = 'afroecuatoriana' | 'kichwa';
+export type CulturaAvatar = 'afroecuatoriana' | 'kichwa' | 'montubia';
 export type GeneroAvatar = 'hombre' | 'mujer';
 
 export interface AvatarCultural {
@@ -13,7 +13,7 @@ export const AVATARES_CULTURALES: readonly AvatarCultural[] = [
     id: 'afro-hombre',
     cultura: 'afroecuatoriana',
     genero: 'hombre',
-    url: '/models/ModeloPRUEBAV3.0.vrm',
+    url: '/models/afro-hombre.vrm',
   },
   {
     id: 'afro-mujer',
@@ -32,6 +32,18 @@ export const AVATARES_CULTURALES: readonly AvatarCultural[] = [
     cultura: 'kichwa',
     genero: 'mujer',
     url: '/models/kichwa-mujer.vrm',
+  },
+  {
+    id: 'montubio-hombre',
+    cultura: 'montubia',
+    genero: 'hombre',
+    url: '/models/montubio-hombre.vrm',
+  },
+  {
+    id: 'montubio-mujer',
+    cultura: 'montubia',
+    genero: 'mujer',
+    url: '/models/montubio-mujer.vrm',
   },
 ];
 

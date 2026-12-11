@@ -17,7 +17,7 @@ import { HolisticFrameLandmarks, LandmarkPoint } from '../render/skeleton-render
 import { LandmarkSmoother } from './one-euro';
 
 /** Ruta pública del modelo VRM del proyecto */
-export const VRM_MODEL_URL = '/models/ModeloPRUEBAV3.0.vrm';
+export const VRM_MODEL_URL = '/models/afro-hombre.vrm';
 
 /** Tope de píxeles dibujados: una pantalla grande no multiplica el costo de GPU. */
 const MAX_DRAW_PIXELS = 1_000_000;

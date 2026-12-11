@@ -4,16 +4,18 @@ El avatar VRM 1.0 reproduce la referencia en **Modo Guía** y refleja a la perso
 
 ## Avatares culturales
 
-El selector **Avatar** de la vista de práctica ofrece cuatro modelos, dos por cultura. La elección se guarda en el navegador (`visenia:avatar-cultural`) y se aplica sin recargar la página.
+El selector **Avatar** de la vista de práctica ofrece seis modelos, dos por cultura (afroecuatoriana, kichwa y montubia). La elección se guarda en el navegador (`visenia:avatar-cultural`) y se aplica sin recargar la página.
 
 | Id | Cultura | Modelo |
 | --- | --- | --- |
-| `afro-hombre` (predeterminado) | Afroecuatoriana | `ModeloPRUEBAV3.0.vrm` |
+| `afro-hombre` (predeterminado) | Afroecuatoriana | `afro-hombre.vrm` |
 | `afro-mujer` | Afroecuatoriana | `afro-mujer.vrm` |
 | `kichwa-hombre` | Kichwa | `kichwa-hombre.vrm` |
 | `kichwa-mujer` | Kichwa | `kichwa-mujer.vrm` |
+| `montubio-hombre` | Montubia | `montubio-hombre.vrm` |
+| `montubio-mujer` | Montubia | `montubio-mujer.vrm` |
 
-Los modelos pesan unos 54 MB en total y el service worker los precachea para uso sin conexión. Los modelos de origen están fuera del repositorio.
+Los modelos pesan unos 80 MB en total y el service worker los precachea para uso sin conexión. Los modelos de origen están fuera del repositorio.
 
 ## Cómo se anima
 

@@ -46,12 +46,12 @@ const HUESOS_RETARGETING = [
   ]),
 ];
 
-test('catálogo cultural tiene 4 avatares en 2 culturas y fallback seguro de almacenamiento', () => {
-  assert.equal(AVATARES_CULTURALES.length, 4);
+test('catálogo cultural tiene 6 avatares en 3 culturas y fallback seguro de almacenamiento', () => {
+  assert.equal(AVATARES_CULTURALES.length, 6);
   const culturas = culturasAvatar();
-  assert.deepEqual(culturas, ['afroecuatoriana', 'kichwa']);
+  assert.deepEqual(culturas, ['afroecuatoriana', 'kichwa', 'montubia']);
   const ids = new Set(AVATARES_CULTURALES.map((a) => a.id));
-  assert.equal(ids.size, 4);
+  assert.equal(ids.size, 6);
 
   for (const cultura of culturas) {
     const generos = AVATARES_CULTURALES.filter((a) => a.cultura === cultura).map((a) => a.genero);
