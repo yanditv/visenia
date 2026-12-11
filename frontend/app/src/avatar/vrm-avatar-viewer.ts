@@ -56,6 +56,96 @@ const RESPIRACION_RAD = 0.012;
 const PARPADEO_S = 0.15;
 const PARPADEO_PAUSA_S = [2, 6] as const;
 
+/**
+ * Límites anatómicos de la muñeca (rad) en el rig normalizado, cuya palma en reposo mira a -Y:
+ * flexión y extensión giran en Z; desviación radial y cubital, en Y. Se aplican como elipse.
+ */
+export const MUNECA_FLEXION = 1.05;
+export const MUNECA_DESVIACION = 0.6;
+/**
+ * Giro (pronación y supinación) total admitido entre antebrazo y mano desde la palma abajo del
+ * reposo en T: algo más de media vuelta, porque LSEC usa la palma arriba. Y lo que queda en la mano.
+ */
+export const GIRO_TOTAL = Math.PI + 0.35;
+export const GIRO_MANO = 0.5;
+/** Parte del giro medido que hace el antebrazo, como en un brazo real; el resto queda en la muñeca. */
+export const GIRO_ANTEBRAZO = 0.75;
+/** Colisiones de la muñeca: radios (en anchos de hombro) de la cabeza y del torso, y holgura (m). */
+const CABEZA_RADIO = 0.33;
+const TORSO_RADIO = 0.4;
+const MUNECA_HOLGURA = 0.03;
+/** Visemas que muestran los dientes: tope en la guía, donde la vocalización se exagera. */
+const GUIA_DIENTES_MAX = 0.35;
+
+const EJE_X = new THREE.Vector3(1, 0, 0);
+
+/** Separa `q` en swing·twist con el twist alrededor de `eje` (unitario; por defecto X). */
+export function swingTwistX(
+  q: THREE.Quaternion,
+  eje: THREE.Vector3 = EJE_X
+): { swing: THREE.Quaternion; giro: number } {
+  const proyeccion = q.x * eje.x + q.y * eje.y + q.z * eje.z;
+  const giro =
+    Math.abs(proyeccion) < 1e-9 && Math.abs(q.w) < 1e-9 ? 0 : 2 * Math.atan2(proyeccion, q.w);
+  const twist = new THREE.Quaternion().setFromAxisAngle(eje, giro);
+  return { swing: q.clone().multiply(twist.invert()), giro: normalizarAngulo(giro) };
+}
+
+function normalizarAngulo(a: number): number {
+  return Math.atan2(Math.sin(a), Math.cos(a));
+}
+
+/** Limita un swing (sin componente X) a la elipse de flexión (Z) y desviación (Y). */
+export function limitarSwing(
+  swing: THREE.Quaternion,
+  flexion = MUNECA_FLEXION,
+  desviacion = MUNECA_DESVIACION
+): THREE.Quaternion {
+  const q = swing.clone().normalize();
+  if (q.w < 0) q.set(-q.x, -q.y, -q.z, -q.w);
+  const seno = Math.hypot(q.y, q.z);
+  if (seno < 1e-9) return new THREE.Quaternion();
+  const angulo = 2 * Math.atan2(seno, q.w);
+  const ry = (q.y / seno) * angulo,
+    rz = (q.z / seno) * angulo;
+  const k = (ry / desviacion) ** 2 + (rz / flexion) ** 2;
+  if (k <= 1) return q;
+  const f = 1 / Math.sqrt(k);
+  const eje = new THREE.Vector3(0, ry * f, rz * f);
+  const nuevo = eje.length();
+  return new THREE.Quaternion().setFromAxisAngle(eje.normalize(), nuevo);
+}
+
+/**
+ * Mueve `p` solo en Z hasta salir de la esfera (c, r). La posición en la imagen (X, Y) es lo
+ * que la cámara mide bien; la profundidad es lo dudoso, así que es lo único que se corrige.
+ */
+export function fueraDeEsfera(p: THREE.Vector3, c: THREE.Vector3, r: number): boolean {
+  const plano = (p.x - c.x) ** 2 + (p.y - c.y) ** 2;
+  if (plano >= r * r) return false;
+  // Se sale por el lado en que ya está: una mano tras la cabeza sigue detrás.
+  const borde = Math.sqrt(r * r - plano);
+  if (Math.abs(p.z - c.z) >= borde) return false;
+  p.z = p.z >= c.z ? c.z + borde : c.z - borde;
+  return true;
+}
+
+/** Igual que `fueraDeEsfera`, para la cápsula del segmento a–b (el punto más cercano en X, Y). */
+export function fueraDeCapsula(
+  p: THREE.Vector3,
+  a: THREE.Vector3,
+  b: THREE.Vector3,
+  r: number
+): boolean {
+  const ab = new THREE.Vector2(b.x - a.x, b.y - a.y);
+  const t = THREE.MathUtils.clamp(
+    new THREE.Vector2(p.x - a.x, p.y - a.y).dot(ab) / Math.max(ab.lengthSq(), 1e-10),
+    0,
+    1
+  );
+  return fueraDeEsfera(p, new THREE.Vector3().lerpVectors(a, b, t), r);
+}
+
 function armRestQuat(side: 'left' | 'right', sway = 0): THREE.Quaternion {
   const angle = ARM_REST_ANGLE + sway;
   return new THREE.Quaternion().setFromEuler(
@@ -109,6 +199,9 @@ export class VrmAvatarViewer {
   private proximoParpadeo: number | undefined;
   /** Fuente de azar del parpadeo; las pruebas la sustituyen para ser deterministas. */
   public aleatorio: () => number = Math.random;
+  /** Giro actual (rad) del antebrazo alrededor de su eje, repartido desde la palma medida. */
+  private giroAntebrazo = { left: 0, right: 0 };
+  private palmaOrientada = { left: false, right: false };
 
   // Estado dinámico de landmarks recibidos
   private latestLandmarks: HolisticFrameLandmarks | null = null;
@@ -631,6 +724,7 @@ export class VrmAvatarViewer {
       Math.hypot((imgPose[15].x - imgPose[16].x) * imgAspect, imgPose[15].y - imgPose[16].y) <
         imgSpan * 0.35
     );
+    this.palmaOrientada = { left: false, right: false };
     for (const [side, shoulder, elbow, wrist] of [
       ['right', 11, 13, 15],
       ['left', 12, 14, 16],
@@ -751,7 +845,11 @@ export class VrmAvatarViewer {
             .applyQuaternion(upperNode.getWorldQuaternion(new THREE.Quaternion()).invert());
           this.rigBoneQuat(
             lowerName,
-            new THREE.Quaternion().setFromUnitVectors(axis, forearm),
+            new THREE.Quaternion()
+              .setFromUnitVectors(axis, forearm)
+              .multiply(
+                new THREE.Quaternion().setFromAxisAngle(this.ejeAntebrazo(side), this.giroDe(side))
+              ),
             0.5
           );
         } else {
@@ -792,6 +890,9 @@ export class VrmAvatarViewer {
           this.orientPalm(side, toIndex.clone().add(toLittle), toIndex.sub(toLittle));
         }
       }
+      // Sin palma que seguir, el antebrazo deshace su giro con el resto del brazo.
+      if (!this.palmaOrientada[side] && this.giroAntebrazo)
+        this.giroAntebrazo[side] *= Math.pow(1 - 0.2, this.frameScale ?? 1);
     }
     this.applyExpressions(landmarks.blendshapes, face, landmarks.imageAspect);
     for (const [name, values] of Object.entries(overrides)) {
@@ -882,6 +983,7 @@ export class VrmAvatarViewer {
       );
       aim.addScaledVector(tipAim.sub(aim).clampLength(0, 0.1), contact.weight);
     }
+    this.evitarCuerpo(upperPos, aim, span);
     if (aim.lengthSq() < 1e-8) return;
     const reach = THREE.MathUtils.clamp(aim.length(), Math.abs(arm - fore) + 1e-6, arm + fore);
     aim.normalize();
@@ -893,6 +995,32 @@ export class VrmAvatarViewer {
       .multiplyScalar(along)
       .addScaledVector(pole.normalize(), Math.sqrt(Math.max(0, arm * arm - along * along)));
     forearm.copy(aim).multiplyScalar(reach).sub(upperDirection);
+  }
+
+  /**
+   * La muñeca (hombro + `aim`) no entra en la cabeza ni en el torso del avatar: esfera y cápsula
+   * medidas sobre su propio esqueleto, con la holgura del grosor de la muñeca.
+   */
+  private evitarCuerpo(hombro: THREE.Vector3, aim: THREE.Vector3, span: number): void {
+    const rig = this.currentVrm?.humanoid;
+    const head = rig?.getNormalizedBoneNode(VRMHumanBoneName.Head);
+    const hips = rig?.getNormalizedBoneNode(VRMHumanBoneName.Hips);
+    const neck = rig?.getNormalizedBoneNode(VRMHumanBoneName.Neck);
+    if (!head || !hips || !neck || !(span > 0.05)) return;
+    const p = hombro.clone().add(aim);
+    const cabeza = head
+      .getWorldPosition(new THREE.Vector3())
+      .add(new THREE.Vector3(0, span * 0.35, 0));
+    const cuello = neck.getWorldPosition(new THREE.Vector3());
+    // El torso termina bajo el cuello: la cápsula no debe empujar manos junto a la barbilla.
+    const pecho = cuello.clone().add(new THREE.Vector3(0, -span * 0.45, 0));
+    const cadera = hips.getWorldPosition(new THREE.Vector3());
+    const empujada =
+      fueraDeEsfera(p, cabeza, span * CABEZA_RADIO + MUNECA_HOLGURA) ||
+      fueraDeCapsula(p, cadera, pecho, span * TORSO_RADIO + MUNECA_HOLGURA);
+    // Tras adelantarse por la cabeza, la muñeca puede seguir dentro del torso.
+    fueraDeCapsula(p, cadera, pecho, span * TORSO_RADIO + MUNECA_HOLGURA);
+    if (empujada) aim.copy(p.sub(hombro));
   }
 
   // Cerca del contacto importa dónde terminan los dedos, incluso con muñecas bien colocadas.
@@ -990,13 +1118,16 @@ export class VrmAvatarViewer {
     manager.setValue('aa', beyond(opening, 0.12, 0.85) * (1 - value('mouthFunnel') * 0.4));
     manager.setValue('oh', Math.min(1, value('mouthFunnel') * 1.2));
     manager.setValue('ou', Math.min(1, value('mouthPucker') * 1.2));
+    // En la guía, la vocalización del intérprete se exagera en el avatar: los visemas que
+    // descubren los dientes quedan bajo un tope.
+    const dientes = this.mirrored === false ? GUIA_DIENTES_MAX : 1;
     manager.setValue(
       'ee',
-      beyond((value('mouthStretchLeft') + value('mouthStretchRight')) / 2, 0.1, 0.65)
+      dientes * beyond((value('mouthStretchLeft') + value('mouthStretchRight')) / 2, 0.1, 0.65)
     );
     manager.setValue(
       'ih',
-      beyond((value('mouthUpperUpLeft') + value('mouthUpperUpRight')) / 2, 0.1, 0.7)
+      dientes * beyond((value('mouthUpperUpLeft') + value('mouthUpperUpRight')) / 2, 0.1, 0.7)
     );
     manager.setValue('happy', (value('mouthSmileLeft') + value('mouthSmileRight')) / 2);
     manager.setValue(
@@ -1083,8 +1214,67 @@ export class VrmAvatarViewer {
         wrist.parent.updateWorldMatrix(true, false);
         target.premultiply(wrist.parent.getWorldQuaternion(new THREE.Quaternion()).invert());
       }
-      wrist.quaternion.slerp(target, 1 - Math.pow(1 - 0.35, this.frameScale ?? 1));
+      this.limitarMuneca(side, wrist, target);
     }
+  }
+
+  private giroDe(side: 'left' | 'right'): number {
+    return this.giroAntebrazo?.[side] ?? 0;
+  }
+
+  /** Eje del antebrazo en su propio marco: hacia la muñeca, no el X nominal del rig. */
+  private ejeAntebrazo(side: 'left' | 'right'): THREE.Vector3 {
+    const hand = this.currentVrm?.humanoid.getNormalizedBoneNode(
+      (side + 'Hand') as VRMHumanBoneName
+    );
+    const eje = hand?.position.clone() ?? new THREE.Vector3();
+    return eje.lengthSq() > 1e-10 ? eje.normalize() : EJE_X.clone();
+  }
+
+  /**
+   * `target` es la orientación local de la mano respecto del antebrazo actual. El giro alrededor
+   * del antebrazo se reparte entre antebrazo y mano, y la flexión queda dentro de la elipse
+   * anatómica: una palma mal medida ya no dobla la muñeca 90°.
+   */
+  private limitarMuneca(
+    side: 'left' | 'right',
+    wrist: THREE.Object3D,
+    target: THREE.Quaternion
+  ): void {
+    const step = 1 - Math.pow(1 - 0.35, this.frameScale ?? 1);
+    const lower = this.currentVrm?.humanoid.getNormalizedBoneNode(
+      (side + 'LowerArm') as VRMHumanBoneName
+    );
+    if (!lower || wrist.parent !== lower) {
+      wrist.quaternion.slerp(limitarSwing(swingTwistX(target).swing), step);
+      return;
+    }
+    this.giroAntebrazo ??= { left: 0, right: 0 };
+    this.palmaOrientada ??= { left: false, right: false };
+    this.palmaOrientada[side] = true;
+    const eje = this.ejeAntebrazo(side);
+    const giroEn = (angulo: number) => new THREE.Quaternion().setFromAxisAngle(eje, angulo);
+    const actual = this.giroDe(side);
+    // Orientación de la mano respecto del antebrazo sin girar.
+    const relativa = giroEn(actual).multiply(target);
+    const { swing, giro } = swingTwistX(relativa, eje);
+    // Continuidad: una palma hacia arriba está a ±π del reposo; sin desenvolver, el giro saltaría
+    // de un lado al otro entre cuadros.
+    const previo = actual / GIRO_ANTEBRAZO;
+    const total = THREE.MathUtils.clamp(
+      previo + normalizarAngulo(giro - previo),
+      -GIRO_TOTAL,
+      GIRO_TOTAL
+    );
+    const nuevo = actual + (GIRO_ANTEBRAZO * total - actual) * step;
+    this.giroAntebrazo[side] = nuevo;
+    lower.quaternion.copy(swingTwistX(lower.quaternion, eje).swing).multiply(giroEn(nuevo));
+    const mano = giroEn(-nuevo).multiply(swing).multiply(giroEn(total));
+    const partes = swingTwistX(mano, eje);
+    const limitada = limitarSwing(partes.swing).multiply(
+      giroEn(THREE.MathUtils.clamp(partes.giro, -GIRO_MANO, GIRO_MANO))
+    );
+    wrist.quaternion.slerp(limitada, step);
   }
 
   /** Hand basis in image space -> world orientation -> orientation local to the forearm. */

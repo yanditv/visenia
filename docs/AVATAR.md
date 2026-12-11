@@ -42,3 +42,10 @@ Tienen prioridad sobre `guias-alta-fps-v1.json` y sobre la plantilla, y solo ani
 1. `backend/scripts/extraer_guias_avatar.py --videos <carpeta local> [--descargar]` extrae los puntos a la frecuencia nativa del video (15 fps, 360–480p: es lo máximo que publica CONADIS), con `mano_*_world`. Luego reasigna cada mano por la muñeca de Pose, descarta palmas atípicas (en la imagen y en 3D a la vez) y manos de un solo cuadro, rellena huecos de hasta 400 ms con evidencia a ambos lados y suaviza en ambos sentidos con Savitzky-Golay, más fuerte en pausas y leve en trazos. Los videos se leen de una carpeta ignorada por git y nunca se publican.
 2. `node scripts/hornear-dedos.cjs` ejecuta el solver sin pantalla y guarda en `vrm_pose_override` la flexión de índice a meñique, suavizada como rotación sin desfase. Esas falanges no dependen de las proporciones del modelo, así que valen para los seis avatares. Muñeca, brazos y pulgar siguen en el solver en vivo. Al perder la mano, los dedos vuelven con el solver sin salto, y el cierre del bucle también los mezcla.
 3. `backend/scripts/verificar_fichas_conadis.py` contrasta cada guía con su ficha del diccionario (`docs/lsec/fichas-conadis-lote1.json`).
+
+## Muñeca anatómica y colisiones (PR-35)
+
+- La orientación de la palma medida ya no va entera a la muñeca. Se separa en giro alrededor del antebrazo y flexión. El 75 % del giro lo hace el antebrazo (pronación y supinación), con continuidad entre cuadros y un tope de media vuelta más 20°, y en la mano quedan como mucho 29°. La flexión y la desviación quedan dentro de una elipse de ±60° × ±34° (`MUNECA_FLEXION`, `MUNECA_DESVIACION`).
+- Una muñeca que caería dentro de la cabeza o del torso se corrige solo en profundidad (Z), por el lado en que ya está. La posición en la imagen, que es lo que la cámara mide bien, no cambia.
+- En la guía, los visemas que enseñan los dientes (`ee`, `ih`) tienen un tope de 0,35. En el espejo, no.
+- Sobre las 42 guías con un avatar real, la flexión máxima pasa de 114° a 50° en el peor caso, y los cuadros con más de 60° de flexión pasan del 2,3 % al 0 %.
