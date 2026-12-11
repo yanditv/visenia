@@ -155,6 +155,9 @@ export const mapa = {
   modoGuia: 'Avatar guía · Reproduce la referencia seleccionada',
   modoEspejo: 'Reflejo en vivo · Sigue tus movimientos',
   velocidad: (speed: number) => 'Velocidad ' + speed.toLocaleString('es-EC') + '×',
+  velocidadBoton: (speed: number) => `${speed.toLocaleString('es-EC')}×`,
+  velocidadEtiqueta: (speed: number) =>
+    `Velocidad ${speed.toLocaleString('es-EC')}×. Pulsa para cambiarla.`,
   unidadBloqueada: (prev: number, completadas: number, requeridas: number) =>
     `Unidad bloqueada: logra al menos 2 estrellas en ${completadas}/${requeridas} señas de la Unidad ${prev}.`,
   etiquetaBloqueada: (level: string, glosa: string) =>

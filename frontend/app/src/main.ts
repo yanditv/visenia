@@ -816,8 +816,8 @@ function finalizarVisita() {
   loadErrors.clear();
   catalogoService.limpiarSeleccion();
   catalogoService.setSpeed(1);
-  btnPlayerSpeed.textContent = '1×';
-  btnPlayerSpeed.setAttribute('aria-label', 'Velocidad 1×. Pulsa para cambiarla.');
+  btnPlayerSpeed.textContent = mapa.velocidadBoton(1);
+  btnPlayerSpeed.setAttribute('aria-label', mapa.velocidadEtiqueta(1));
   playerTimeDisplay.textContent = '0/0';
   reconocimientoLibre.checked = false;
   document.getElementById('level-path')!.replaceChildren();
@@ -958,8 +958,8 @@ btnPlayerSpeed.addEventListener('click', () => {
   const speeds = [1, 0.75, 0.5];
   const nextSpeed = speeds[(speeds.indexOf(currentSpeed) + 1) % speeds.length];
   catalogoService.setSpeed(nextSpeed);
-  btnPlayerSpeed.textContent = `${nextSpeed.toLocaleString('es-EC')}×`;
-  btnPlayerSpeed.setAttribute('aria-label', `${mapa.velocidad(nextSpeed)}. Pulsa para cambiarla.`);
+  btnPlayerSpeed.textContent = mapa.velocidadBoton(nextSpeed);
+  btnPlayerSpeed.setAttribute('aria-label', mapa.velocidadEtiqueta(nextSpeed));
 });
 
 sliderPlayerProgress.addEventListener('input', () => {
