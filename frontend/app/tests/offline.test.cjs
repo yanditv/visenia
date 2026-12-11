@@ -49,6 +49,9 @@ function worker(
           async match(url) {
             return entries.get(url);
           },
+          async put(url, response) {
+            entries.set(url, response);
+          },
         };
       },
       keys: async () => [...snapshots.keys()],
@@ -64,6 +67,7 @@ function worker(
   });
   return {
     self,
+    snapshots,
     deleted,
     requests,
     lifecycleActions,
@@ -142,4 +146,42 @@ test('una actualización toma el control y conserva recursos con hash del build 
   assert.deepEqual(sw.lifecycleActions, ['skipWaiting', 'claim']);
   assert.deepEqual(sw.deleted, ['visenia-obsolete']);
   assert.equal((await sw.request('https://visenia.local/assets/old.js')).body, 'previous chunk');
+});
+
+test('los avatares no predeterminados y las guías por seña se guardan al usarlos', async () => {
+  let online = true;
+  const sw = worker(async (request) => {
+    if (!online) throw Error('Offline');
+    return {
+      body: 'red:' + request.url,
+      status: 200,
+      ok: true,
+      clone: () => 'copia:' + request.url,
+    };
+  });
+  await sw.lifecycle('install');
+  for (const path of ['/models/kichwa-mujer.vrm', '/data/guias-v2/ref-hola.json']) {
+    const url = 'https://visenia.local' + path;
+    assert.equal((await sw.request(url)).body, 'red:' + url);
+    assert.equal(sw.snapshots.get('visenia-current').get(path), 'copia:' + url);
+  }
+  online = false;
+  assert.equal(
+    await sw.request('https://visenia.local/models/kichwa-mujer.vrm'),
+    'copia:https://visenia.local/models/kichwa-mujer.vrm'
+  );
+  // Un error del servidor no se guarda: la próxima visita vuelve a pedirlo.
+  online = true;
+  const fallo = worker(async () => ({ status: 404, ok: false, clone: () => 'x' }));
+  await fallo.lifecycle('install');
+  assert.equal((await fallo.request('https://visenia.local/models/otro.vrm')).status, 404);
+  assert.equal(fallo.snapshots.get('visenia-current').has('/models/otro.vrm'), false);
+  // Rutas fuera de esas dos carpetas siguen sin interceptarse.
+  assert.equal(sw.request('https://visenia.local/data/otra.json'), undefined);
+});
+
+test('el inventario offline deja fuera los avatares no predeterminados y las guías por seña', () => {
+  const config = fs.readFileSync(path.join(__dirname, '../vite.config.ts'), 'utf8');
+  assert.match(config, /paths\.filter\(\(path\) => !bajoDemanda\(path\)\)/);
+  assert.match(config, /buscarAvatar\(AVATAR_PREDETERMINADO\)\.url/);
 });

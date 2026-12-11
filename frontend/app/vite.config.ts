@@ -5,6 +5,16 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 import interfaz from './i18n/es-EC/interfaz.json';
+import { AVATAR_PREDETERMINADO, buscarAvatar } from './src/avatar/avatar-catalogo';
+
+/**
+ * Fuera del inventario offline: los avatares no predeterminados y las guías por seña pesan decenas
+ * de MB; el service worker los guarda al usarlos (`bajoDemanda` en `public/sw.js`).
+ */
+function bajoDemanda(path: string): boolean {
+  if (path === buscarAvatar(AVATAR_PREDETERMINADO).url) return false;
+  return /^\/models\/[^/]+\.vrm$/.test(path) || /^\/data\/guias-v2\/[^/]+\.json$/.test(path);
+}
 
 const require = createRequire(import.meta.url);
 const kalidokitEsPath = require.resolve('kalidokit/dist/kalidokit.es.js');
@@ -30,7 +40,7 @@ export default defineConfig({
         writeFileSync(
           worker,
           `self.__VISENIA_CACHE = "visenia-${hash.digest('hex').slice(0, 16)}";\n` +
-            `self.__VISENIA_PRECACHE = ${JSON.stringify(paths)};\n` +
+            `self.__VISENIA_PRECACHE = ${JSON.stringify(paths.filter((path) => !bajoDemanda(path)))};\n` +
             source
         );
       },

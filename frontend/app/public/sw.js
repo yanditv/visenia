@@ -35,6 +35,21 @@ async function navegar(request) {
   return (await cache.match('/index.html')) ?? respuesta ?? Response.error();
 }
 
+/** Recursos pesados que no se precargan: avatares no predeterminados y guías por seña. */
+function bajoDemanda(path) {
+  return /^\/models\/[^/]+\.vrm$/.test(path) || /^\/data\/guias-v2\/[^/]+\.json$/.test(path);
+}
+
+/** Primero la caché de esta versión; si falta, la red, y una respuesta correcta queda guardada. */
+async function cargarBajoDemanda(request, path) {
+  const cache = await caches.open(self.__VISENIA_CACHE);
+  const guardado = await cache.match(path);
+  if (guardado) return guardado;
+  const respuesta = await fetch(request);
+  if (respuesta.ok) await cache.put(path, respuesta.clone()).catch(() => undefined);
+  return respuesta;
+}
+
 async function cargarRecursoAnterior(request, path) {
   const anterior = (await versionesAnteriores()).at(-1);
   if (anterior) {
@@ -63,7 +78,9 @@ self.addEventListener('fetch', (event) => {
     return;
   }
   if (!self.__VISENIA_PRECACHE.includes(path)) {
-    if (path.startsWith('/assets/')) event.respondWith(cargarRecursoAnterior(event.request, path));
+    if (bajoDemanda(path)) event.respondWith(cargarBajoDemanda(event.request, path));
+    else if (path.startsWith('/assets/'))
+      event.respondWith(cargarRecursoAnterior(event.request, path));
     return;
   }
   event.respondWith(
