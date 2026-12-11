@@ -49,3 +49,13 @@ Tienen prioridad sobre `guias-alta-fps-v1.json` y sobre la plantilla, y solo ani
 - Una muñeca que caería dentro de la cabeza o del torso se corrige solo en profundidad (Z), por el lado en que ya está. La posición en la imagen, que es lo que la cámara mide bien, no cambia.
 - En la guía, los visemas que enseñan los dientes (`ee`, `ih`) tienen un tope de 0,35. En el espejo, no.
 - Sobre las 42 guías con un avatar real, la flexión máxima pasa de 114° a 50° en el peor caso, y los cuadros con más de 60° de flexión pasan del 2,3 % al 0 %.
+
+## Manos de las guías con WiLoR (PR-37, ADR-007)
+
+37 de las 40 guías v2 toman las manos de WiLoR (reconstrucción MANO) y no de MediaPipe Hand. La marca `procesamiento.manos: "wilor-mini"` lo indica. Para regenerarlas:
+
+1. Con el entorno de WiLoR (`C:\VISPROY\herramientas\wilor`): `python -m scripts.manos_wilor --videos <clips> --salida <carpeta>`.
+2. `python -m scripts.extraer_guias_avatar --videos <clips> --manos <carpeta> --ids ...`.
+3. `node scripts/hornear-dedos.cjs`.
+
+Uso no comercial: los pesos de WiLoR (CC BY-NC-ND) y MANO lo exigen.

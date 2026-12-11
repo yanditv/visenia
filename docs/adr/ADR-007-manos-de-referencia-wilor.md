@@ -2,7 +2,7 @@
 
 ## Estado
 
-Propuesto (piloto en PR-36). Pendiente: el archivo `MANO_RIGHT.pkl` y una decisión de licencia.
+Aceptado para uso no comercial (PR-37). 37 de las 40 guías usan manos de WiLoR. AZUL, AMARILLO y ROJO siguen con MediaPipe porque WiLoR no las mejora. Si el proyecto pasa a uso comercial, esta decisión se revierte (ver Consecuencias).
 
 ## Contexto
 
@@ -20,3 +20,10 @@ Las manos de las guías salen de MediaPipe Hand sobre video de 480p y 15 fps. Co
 - **Licencia:** los pesos de WiLoR son CC BY-NC-ND y MANO tiene licencia de investigación no comercial. Hay que confirmar con la dirección del proyecto si los datos derivados pueden distribuirse con la app. Si el uso fuera comercial, esta vía queda descartada.
 - **Privacidad:** no afecta a RNF-08, porque el video de los usuarios nunca sale del navegador y WiLoR no se usa en tiempo real.
 - **Mantenimiento:** se añade una herramienta con su propio entorno y GPU. El backend y la PWA no dependen de ella.
+
+## Resultado (10-12-2026, 40 señas)
+
+- **Presencia de la mano dominante:** media del 93,8 % al 99,5 %; mínima del 72 % al 92 %; señas por debajo del 85 %, de 8 a 0.
+- **Giro brusco de la palma entre cuadros (p95):** mediana de 37° a 26°; peor seña, de 147° a 55°.
+- **Balance:** 28 señas mejoran, 9 quedan igual y 3 empeoran un poco (AZUL, AMARILLO, ROJO), que se quedan con MediaPipe.
+- **Fichas CONADIS:** OCHO pasa a mostrar los 8 dedos. Siguen marcadas BUENOS DÍAS y BUENAS TARDES (la mano no llega a la frente, por la posición del brazo y no de la mano) y PRIMO (una sola repetición visible). Son candidatas a ADR-008.
