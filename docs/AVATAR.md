@@ -58,7 +58,7 @@ Tienen prioridad sobre `guias-alta-fps-v1.json` y sobre la plantilla, y solo ani
 2. `python -m scripts.extraer_guias_avatar --videos <clips> --manos <carpeta> --ids ...`.
 3. `node scripts/hornear-dedos.cjs`.
 
-Uso no comercial: los pesos de WiLoR (CC BY-NC-ND) y MANO lo exigen.
+Uso no comercial: los pesos de WiLoR (CC BY-NC-ND) y MANO lo exigen, y Viseña los usó solo con ese fin. AZUL, AMARILLO y ROJO conservan las manos de MediaPipe. La atribución y las condiciones viajan con los datos en `guias-v2/LICENCIA-MANOS-WILOR.txt`; `MANO_RIGHT.pkl` no se redistribuye. La guía de respaldo `guias-alta-fps-v1.json` (PR-27) no usa WiLoR.
 
 ## Seña entera y torso de frente en la guía (PR-38)
 

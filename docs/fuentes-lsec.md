@@ -8,6 +8,8 @@ Se consultaron en el navegador las cuarenta fichas de esta selección y se ident
 
 Este documento conserva la consulta documental del 30 de octubre. El sistema actual incluye las secuencias técnicas extraídas en backend/resources/lsec-experimental.json. La revisión lingüística de significado, variantes y reproducción del avatar sigue pendiente. El inventario de procedencia está en backend/resources/inventario-lsec.json.
 
+Las guías de animación del avatar (`frontend/app/public/data/guias-v2/`) se extrajeron de estos mismos videos (PR-31). En 37 de ellas las manos se reconstruyeron fuera de línea con WiLoR y MANO (PR-37, ADR-007), herramientas de uso exclusivamente no comercial, que es el uso que Viseña les da. Véase `guias-v2/LICENCIA-MANOS-WILOR.txt`.
+
 La organización en estas cuatro unidades y el nombre pedagógico de las glosas son decisiones propuestas para VISEÑA, no categorías temáticas atribuidas al portal. Se conserva el título exacto de cada ficha para evitar confundir sinónimos con referencias distintas.
 
 ## Unidad 1 · Saludos — 10 entradas

@@ -46,3 +46,8 @@ Recarga Viseña con conexión después de compilar una actualización del fronte
 - [Fuentes y vocabulario](docs/fuentes-lsec.md).
 - [Instalación del laboratorio privado, adquisición por cohorte y entrenamiento neuronal](docs/LABORATORIO-LSEC.md).
 - [Mediciones y validación del reconocimiento](docs/RECONOCIMIENTO-LSEC.md).
+- [Avatar guía y reflejo](docs/AVATAR.md).
+
+## Uso no comercial de WiLoR y MANO
+
+Las manos de 37 de las 40 guías del avatar se reconstruyeron fuera de línea con [WiLoR](https://github.com/rolpotamias/WiLoR) sobre el modelo [MANO](https://mano.is.tue.mpg.de). Los pesos de WiLoR (CC BY-NC-ND 4.0) y MANO (licencia de investigación) solo permiten uso no comercial, y Viseña los usa con ese fin. Atribución y condiciones: [`frontend/app/public/data/guias-v2/LICENCIA-MANOS-WILOR.txt`](frontend/app/public/data/guias-v2/LICENCIA-MANOS-WILOR.txt) y [ADR-007](docs/adr/ADR-007-manos-de-referencia-wilor.md). Un uso comercial obliga a regenerar esas manos sin WiLoR ni MANO.

@@ -576,3 +576,20 @@ test('con mano métrica, una palma atípica en la imagen y en 3D sí se descarta
   assert.equal(preview[6].rightHand, undefined);
   assert.equal(preview.filter((p) => p.rightHand).length, 11);
 });
+
+test('las guías con manos de WiLoR viajan con su aviso de uso no comercial', () => {
+  const carpeta = path.join(__dirname, '../public/data/guias-v2');
+  const archivos = fs.existsSync(carpeta) ? fs.readdirSync(carpeta) : [];
+  const conWilor = archivos
+    .filter((a) => a.endsWith('.json'))
+    .filter((a) => {
+      const guia = JSON.parse(fs.readFileSync(path.join(carpeta, a), 'utf8'));
+      return guia.procesamiento?.manos === 'wilor-mini';
+    });
+  if (!conWilor.length) return;
+  const aviso = path.join(carpeta, 'LICENCIA-MANOS-WILOR.txt');
+  assert.ok(fs.existsSync(aviso), 'falta el aviso de licencia de WiLoR y MANO');
+  const texto = fs.readFileSync(aviso, 'utf8');
+  for (const requisito of ['WiLoR', 'MANO', 'no comercial', 'BY-NC-ND'])
+    assert.ok(texto.includes(requisito), `el aviso menciona ${requisito}`);
+});

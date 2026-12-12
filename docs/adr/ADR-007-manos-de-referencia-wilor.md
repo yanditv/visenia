@@ -4,11 +4,13 @@
 
 Aceptado para uso no comercial (PR-37). 37 de las 40 guías usan manos de WiLoR. AZUL, AMARILLO y ROJO siguen con MediaPipe porque WiLoR no las mejora. Si el proyecto pasa a uso comercial, esta decisión se revierte (ver Consecuencias).
 
+**Constancia de uso (12-12-2026):** WiLoR y MANO se usaron exclusivamente con fines no comerciales, fuera de línea y sobre los videos de referencia, para reconstruir las manos de 37 guías de `frontend/app/public/data/guias-v2/`. El aviso de licencia y atribución acompaña a los datos en `guias-v2/LICENCIA-MANOS-WILOR.txt`. `MANO_RIGHT.pkl` no se redistribuye.
+
 ## Contexto
 
 Las manos de las guías salen de MediaPipe Hand sobre video de 480p y 15 fps. Con oclusiones y manos de canto la palma se estima mal, y eso limita la calidad incluso después de la limpieza (ADR-005) y de los límites del solver (ADR-006). WiLoR reconstruye la mano completa con el modelo paramétrico MANO y es más robusto en baja resolución.
 
-## Decisión (propuesta)
+## Decisión
 
 - WiLoR se usa **solo fuera de línea**, sobre los videos de referencia y nunca sobre los usuarios. Corre en un entorno aparte (`C:\VISPROY\herramientas\wilor`, Python 3.10 con PyTorch y CUDA) mediante `backend/scripts/manos_wilor.py`.
 - `extraer_guias_avatar.py --manos <carpeta>` sustituye las manos de MediaPipe por las de WiLoR. Pose, rostro, limpieza y suavizado no cambian, y el formato de la guía tampoco, así que el visor no se toca.
