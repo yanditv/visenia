@@ -1,0 +1,1505 @@
+{
+  "corpus": "Rubio Proaño, Banet-Ponce, Calderón-Hinojosa y Salamea Palacios. AI-Ready Ecuadorian Sign Language Corpus, 1.0.0. DOI 10.5281/zenodo.21001360. CC BY 4.0.",
+  "transformacion": "Se analizaron los puntos extraídos de los videos mediante MediaPipe. Las etiquetas y SHA-256 proceden del manifiesto léxico original.",
+  "muestras": [
+    {
+      "id": "vb_000001",
+      "etiqueta": "A",
+      "esperada": null,
+      "sha256": "561d4c90b3155f54618ced82bdb1ba23a70aa81ba50d1fc9213c55f354b9c3f2"
+    },
+    {
+      "id": "vb_000044",
+      "etiqueta": "1",
+      "esperada": "ref-uno",
+      "sha256": "5fdbbd0de3a15bdabb5f6c393f2cdd84d4fea78ca497c629642770362ff1ea4c"
+    },
+    {
+      "id": "vb_000045",
+      "etiqueta": "10",
+      "esperada": "ref-diez",
+      "sha256": "20d2857ff8584925c9b6b876357d22dcaf6b424609644dde15086e0747cb531f"
+    },
+    {
+      "id": "vb_000050",
+      "etiqueta": "11",
+      "esperada": "ref-once",
+      "sha256": "6480b3feecca1d703c1e98881a95ac9537a1e9cbb71739ee2ea50742af937aeb"
+    },
+    {
+      "id": "vb_000059",
+      "etiqueta": "2",
+      "esperada": "ref-dos",
+      "sha256": "13e4c7a00a2c0dc479498e19db2e81ef01041237f9b829a217a86c28e2676e2e"
+    },
+    {
+      "id": "vb_000064",
+      "etiqueta": "3",
+      "esperada": "ref-tres",
+      "sha256": "316ae7b3d1e51756a7ebca012265343f0082edb70faf95b23dccfa48dab9f119"
+    },
+    {
+      "id": "vb_000069",
+      "etiqueta": "4",
+      "esperada": "ref-cuatro",
+      "sha256": "8d466bdcebeb5b4b91585eb1ca4a0fec40a9ba3602d9d632da430a6924820390"
+    },
+    {
+      "id": "vb_000079",
+      "etiqueta": "6",
+      "esperada": "ref-seis",
+      "sha256": "9dab35f6a26c8675b82342811a2b1820a95ce5a3960a98b12858930865007f30"
+    },
+    {
+      "id": "vb_000084",
+      "etiqueta": "7",
+      "esperada": "ref-siete",
+      "sha256": "e1f4838faf1913d6688bed448f3de69dbe95de698af90d5afe3de9d53c14790d"
+    },
+    {
+      "id": "vb_000089",
+      "etiqueta": "8",
+      "esperada": "ref-ocho",
+      "sha256": "d84cb6d4d6f8c4b27353866e42a4045675b6cf3397b492c250a3eefb96531650"
+    },
+    {
+      "id": "vb_000094",
+      "etiqueta": "9",
+      "esperada": "ref-nueve",
+      "sha256": "36a5db6e3ee6c8dbbfde576b239bc62af8012caff3327c73d3a18584b9a27749"
+    },
+    {
+      "id": "vb_000139",
+      "etiqueta": "AGUA",
+      "esperada": null,
+      "sha256": "d77d4adf5bba05f3b1e4ff18d3f9d0f448b6907d9567a78f16228e79293b1730"
+    },
+    {
+      "id": "vb_000223",
+      "etiqueta": "AZUL Y ARÁNDANOS",
+      "esperada": null,
+      "sha256": "0d9d9a4455609ee9f08335a07fc5b2bb1d8cba4d255b20f6862732065fe6c1d9"
+    },
+    {
+      "id": "vb_000225",
+      "etiqueta": "AZUL",
+      "esperada": "ref-azul",
+      "sha256": "2de0ab40a5600314b5f137b3bf9f22f64720d0c0fa79447a40cfc89c5e49179a"
+    },
+    {
+      "id": "vb_000246",
+      "etiqueta": "BLANCO",
+      "esperada": "ref-blanco",
+      "sha256": "c900ea0ebcef374742e88829620586955dc35a053adad78560230ea2114b5a59"
+    },
+    {
+      "id": "vb_000311",
+      "etiqueta": "CASA",
+      "esperada": null,
+      "sha256": "527edcb0f75b1246006abba47babd7aa374444a44b4a45794425fe962f28d610"
+    },
+    {
+      "id": "vb_000312",
+      "etiqueta": "CASA",
+      "esperada": null,
+      "sha256": "8a5dcd21f5eb78c67ec1e562f7b8cf49fdadd90195a07c7e2de65544edca7939"
+    },
+    {
+      "id": "vb_000714",
+      "etiqueta": "HERMANO",
+      "esperada": "ref-hermano",
+      "sha256": "3920893c60538bf516a527f2d093f963536c05b3acd5b09686ef950432af7b64"
+    },
+    {
+      "id": "vb_000715",
+      "etiqueta": "HERMANO",
+      "esperada": "ref-hermano",
+      "sha256": "cb323089996af0d23de334be4b2d8c8127333ca68fb6e62c33fec16daa25cf6d"
+    },
+    {
+      "id": "vb_000788",
+      "etiqueta": "LIBRO",
+      "esperada": null,
+      "sha256": "d89891c6e22a13875347cc0dcd3465cd4bdf97ae9071b285215d9f04650fadd4"
+    },
+    {
+      "id": "vb_000823",
+      "etiqueta": "MADRE",
+      "esperada": "ref-mama",
+      "sha256": "a3ee0e1617956a3b9daec40dace1811545743fd1b79eaff8da20240cddc24c00"
+    },
+    {
+      "id": "vb_000895",
+      "etiqueta": "NEGRO",
+      "esperada": "ref-negro",
+      "sha256": "5e93ac013f6796e26cbe695ddfdc8f8177786b7592e29b29ffe065610b2a5dfb"
+    },
+    {
+      "id": "vb_000956",
+      "etiqueta": "PADRE",
+      "esperada": "ref-papa",
+      "sha256": "5e125dc491806669ec2e5594d15a30a686e09819af3e5017d977696c88dc5394"
+    },
+    {
+      "id": "vb_001037",
+      "etiqueta": "PRIMO",
+      "esperada": "ref-primo",
+      "sha256": "3e593b40e928581c0d0a381791f2a1a7d2a49fe33b29324bd53dc521a623263c"
+    },
+    {
+      "id": "vb_001083",
+      "etiqueta": "SOBRINO",
+      "esperada": "ref-sobrino",
+      "sha256": "27a74e430cb5cd7d20f881658725acdcd6e7bbed8069d448648bcceafe774d5c"
+    },
+    {
+      "id": "vb_001099",
+      "etiqueta": "TIO",
+      "esperada": "ref-tio",
+      "sha256": "614b1c0342d8de44b642666fa0058dd84919a7a418a3e79756aeb9bc9e766c14"
+    },
+    {
+      "id": "vb_001133",
+      "etiqueta": "VEINTIOCHO",
+      "esperada": null,
+      "sha256": "b8dadc48aa544ef60bed53306ac033a4ff7bed016ca591e08cc6f12eae147cac"
+    }
+  ],
+  "lsec-dtw-2": {
+    "version_motor": "lsec-dtw-2",
+    "version_catalogo": "conadis-lote1-piloto-1",
+    "tomas_conocidas": 20,
+    "senas_sin_muestras": [
+      "ref-abuelo",
+      "ref-adios",
+      "ref-amarillo",
+      "ref-anaranjado",
+      "ref-bienvenido",
+      "ref-buenas-noches",
+      "ref-buenas-tardes",
+      "ref-buenos-dias",
+      "ref-celeste",
+      "ref-conocer",
+      "ref-esposo",
+      "ref-familia",
+      "ref-hijo",
+      "ref-hola",
+      "ref-morado",
+      "ref-mucho-gusto",
+      "ref-nombre",
+      "ref-nosotros",
+      "ref-plomo",
+      "ref-rojo",
+      "ref-rosado"
+    ],
+    "grupos_documentados": false,
+    "latencia_motor_ms": {
+      "p50": 345.21689999382943,
+      "p95": 668.2588600058806
+    },
+    "matriz_dispersa": [
+      {
+        "real": "desconocida",
+        "decision": "rechazo",
+        "n": 4
+      },
+      {
+        "real": "desconocida",
+        "decision": "ref-mama",
+        "n": 2
+      },
+      {
+        "real": "desconocida",
+        "decision": "ref-morado",
+        "n": 1
+      },
+      {
+        "real": "ref-azul",
+        "decision": "ref-azul",
+        "n": 1
+      },
+      {
+        "real": "ref-blanco",
+        "decision": "ref-blanco",
+        "n": 1
+      },
+      {
+        "real": "ref-cuatro",
+        "decision": "ref-cuatro",
+        "n": 1
+      },
+      {
+        "real": "ref-diez",
+        "decision": "rechazo",
+        "n": 1
+      },
+      {
+        "real": "ref-dos",
+        "decision": "ref-dos",
+        "n": 1
+      },
+      {
+        "real": "ref-hermano",
+        "decision": "rechazo",
+        "n": 2
+      },
+      {
+        "real": "ref-mama",
+        "decision": "ref-buenos-dias",
+        "n": 1
+      },
+      {
+        "real": "ref-negro",
+        "decision": "ref-cuatro",
+        "n": 1
+      },
+      {
+        "real": "ref-nueve",
+        "decision": "ref-dos",
+        "n": 1
+      },
+      {
+        "real": "ref-ocho",
+        "decision": "ref-dos",
+        "n": 1
+      },
+      {
+        "real": "ref-once",
+        "decision": "ref-once",
+        "n": 1
+      },
+      {
+        "real": "ref-papa",
+        "decision": "ref-dos",
+        "n": 1
+      },
+      {
+        "real": "ref-primo",
+        "decision": "rechazo",
+        "n": 1
+      },
+      {
+        "real": "ref-seis",
+        "decision": "rechazo",
+        "n": 1
+      },
+      {
+        "real": "ref-siete",
+        "decision": "ref-cuatro",
+        "n": 1
+      },
+      {
+        "real": "ref-sobrino",
+        "decision": "rechazo",
+        "n": 1
+      },
+      {
+        "real": "ref-tio",
+        "decision": "rechazo",
+        "n": 1
+      },
+      {
+        "real": "ref-tres",
+        "decision": "ref-dos",
+        "n": 1
+      },
+      {
+        "real": "ref-uno",
+        "decision": "ref-uno",
+        "n": 1
+      }
+    ],
+    "f1_micro_catalogo": 0.3333333333333333,
+    "por_estado": {
+      "experimental": 16,
+      "sin_coincidencia": 4,
+      "ambigua": 7
+    },
+    "precision_sugerencias": 0.375,
+    "cobertura_conocidas": 0.65,
+    "exactitud_top_1": 0.3,
+    "exactitud_top_3": 0.35,
+    "por_sena": {
+      "ref-uno": {
+        "tomas": 1,
+        "primera": 1,
+        "entre_tres": 1,
+        "sin_candidatas": 0,
+        "vp": 1,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "ref-diez": {
+        "tomas": 1,
+        "primera": 0,
+        "entre_tres": 0,
+        "sin_candidatas": 1,
+        "vp": 0,
+        "fp": 0,
+        "fn": 1,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "ref-once": {
+        "tomas": 1,
+        "primera": 1,
+        "entre_tres": 1,
+        "sin_candidatas": 0,
+        "vp": 1,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "ref-dos": {
+        "tomas": 1,
+        "primera": 1,
+        "entre_tres": 1,
+        "sin_candidatas": 0,
+        "vp": 1,
+        "fp": 4,
+        "fn": 0,
+        "precision": 0.2,
+        "recall": 1.0,
+        "f1": 0.3333333333333333
+      },
+      "ref-tres": {
+        "tomas": 1,
+        "primera": 0,
+        "entre_tres": 1,
+        "sin_candidatas": 0,
+        "vp": 0,
+        "fp": 0,
+        "fn": 1,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "ref-cuatro": {
+        "tomas": 1,
+        "primera": 1,
+        "entre_tres": 1,
+        "sin_candidatas": 0,
+        "vp": 1,
+        "fp": 2,
+        "fn": 0,
+        "precision": 0.3333333333333333,
+        "recall": 1.0,
+        "f1": 0.5
+      },
+      "ref-seis": {
+        "tomas": 1,
+        "primera": 0,
+        "entre_tres": 0,
+        "sin_candidatas": 1,
+        "vp": 0,
+        "fp": 0,
+        "fn": 1,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "ref-siete": {
+        "tomas": 1,
+        "primera": 0,
+        "entre_tres": 0,
+        "sin_candidatas": 0,
+        "vp": 0,
+        "fp": 0,
+        "fn": 1,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "ref-ocho": {
+        "tomas": 1,
+        "primera": 0,
+        "entre_tres": 0,
+        "sin_candidatas": 0,
+        "vp": 0,
+        "fp": 0,
+        "fn": 1,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "ref-nueve": {
+        "tomas": 1,
+        "primera": 0,
+        "entre_tres": 0,
+        "sin_candidatas": 0,
+        "vp": 0,
+        "fp": 0,
+        "fn": 1,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "ref-azul": {
+        "tomas": 1,
+        "primera": 1,
+        "entre_tres": 1,
+        "sin_candidatas": 0,
+        "vp": 1,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "ref-blanco": {
+        "tomas": 1,
+        "primera": 1,
+        "entre_tres": 1,
+        "sin_candidatas": 0,
+        "vp": 1,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "ref-hermano": {
+        "tomas": 2,
+        "primera": 0,
+        "entre_tres": 0,
+        "sin_candidatas": 2,
+        "vp": 0,
+        "fp": 0,
+        "fn": 2,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "ref-mama": {
+        "tomas": 1,
+        "primera": 0,
+        "entre_tres": 0,
+        "sin_candidatas": 0,
+        "vp": 0,
+        "fp": 2,
+        "fn": 1,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "ref-negro": {
+        "tomas": 1,
+        "primera": 0,
+        "entre_tres": 0,
+        "sin_candidatas": 0,
+        "vp": 0,
+        "fp": 0,
+        "fn": 1,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "ref-papa": {
+        "tomas": 1,
+        "primera": 0,
+        "entre_tres": 0,
+        "sin_candidatas": 0,
+        "vp": 0,
+        "fp": 0,
+        "fn": 1,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "ref-primo": {
+        "tomas": 1,
+        "primera": 0,
+        "entre_tres": 0,
+        "sin_candidatas": 1,
+        "vp": 0,
+        "fp": 0,
+        "fn": 1,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "ref-sobrino": {
+        "tomas": 1,
+        "primera": 0,
+        "entre_tres": 0,
+        "sin_candidatas": 1,
+        "vp": 0,
+        "fp": 0,
+        "fn": 1,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "ref-tio": {
+        "tomas": 1,
+        "primera": 0,
+        "entre_tres": 0,
+        "sin_candidatas": 1,
+        "vp": 0,
+        "fp": 0,
+        "fn": 1,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "ref-hola": {
+        "tomas": 0,
+        "primera": 0,
+        "entre_tres": 0,
+        "sin_candidatas": 0,
+        "vp": 0,
+        "fp": 0,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "ref-adios": {
+        "tomas": 0,
+        "primera": 0,
+        "entre_tres": 0,
+        "sin_candidatas": 0,
+        "vp": 0,
+        "fp": 0,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "ref-buenos-dias": {
+        "tomas": 0,
+        "primera": 0,
+        "entre_tres": 0,
+        "sin_candidatas": 0,
+        "vp": 0,
+        "fp": 1,
+        "fn": 0,
+        "precision": 0.0,
+        "recall": null,
+        "f1": 0.0
+      },
+      "ref-buenas-tardes": {
+        "tomas": 0,
+        "primera": 0,
+        "entre_tres": 0,
+        "sin_candidatas": 0,
+        "vp": 0,
+        "fp": 0,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "ref-buenas-noches": {
+        "tomas": 0,
+        "primera": 0,
+        "entre_tres": 0,
+        "sin_candidatas": 0,
+        "vp": 0,
+        "fp": 0,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "ref-bienvenido": {
+        "tomas": 0,
+        "primera": 0,
+        "entre_tres": 0,
+        "sin_candidatas": 0,
+        "vp": 0,
+        "fp": 0,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "ref-nombre": {
+        "tomas": 0,
+        "primera": 0,
+        "entre_tres": 0,
+        "sin_candidatas": 0,
+        "vp": 0,
+        "fp": 0,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "ref-conocer": {
+        "tomas": 0,
+        "primera": 0,
+        "entre_tres": 0,
+        "sin_candidatas": 0,
+        "vp": 0,
+        "fp": 0,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "ref-mucho-gusto": {
+        "tomas": 0,
+        "primera": 0,
+        "entre_tres": 0,
+        "sin_candidatas": 0,
+        "vp": 0,
+        "fp": 0,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "ref-nosotros": {
+        "tomas": 0,
+        "primera": 0,
+        "entre_tres": 0,
+        "sin_candidatas": 0,
+        "vp": 0,
+        "fp": 0,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "ref-familia": {
+        "tomas": 0,
+        "primera": 0,
+        "entre_tres": 0,
+        "sin_candidatas": 0,
+        "vp": 0,
+        "fp": 0,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "ref-hijo": {
+        "tomas": 0,
+        "primera": 0,
+        "entre_tres": 0,
+        "sin_candidatas": 0,
+        "vp": 0,
+        "fp": 0,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "ref-abuelo": {
+        "tomas": 0,
+        "primera": 0,
+        "entre_tres": 0,
+        "sin_candidatas": 0,
+        "vp": 0,
+        "fp": 0,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "ref-esposo": {
+        "tomas": 0,
+        "primera": 0,
+        "entre_tres": 0,
+        "sin_candidatas": 0,
+        "vp": 0,
+        "fp": 0,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "ref-amarillo": {
+        "tomas": 0,
+        "primera": 0,
+        "entre_tres": 0,
+        "sin_candidatas": 0,
+        "vp": 0,
+        "fp": 0,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "ref-rojo": {
+        "tomas": 0,
+        "primera": 0,
+        "entre_tres": 0,
+        "sin_candidatas": 0,
+        "vp": 0,
+        "fp": 0,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "ref-anaranjado": {
+        "tomas": 0,
+        "primera": 0,
+        "entre_tres": 0,
+        "sin_candidatas": 0,
+        "vp": 0,
+        "fp": 0,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "ref-rosado": {
+        "tomas": 0,
+        "primera": 0,
+        "entre_tres": 0,
+        "sin_candidatas": 0,
+        "vp": 0,
+        "fp": 0,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "ref-morado": {
+        "tomas": 0,
+        "primera": 0,
+        "entre_tres": 0,
+        "sin_candidatas": 0,
+        "vp": 0,
+        "fp": 1,
+        "fn": 0,
+        "precision": 0.0,
+        "recall": null,
+        "f1": 0.0
+      },
+      "ref-celeste": {
+        "tomas": 0,
+        "primera": 0,
+        "entre_tres": 0,
+        "sin_candidatas": 0,
+        "vp": 0,
+        "fp": 0,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "ref-plomo": {
+        "tomas": 0,
+        "primera": 0,
+        "entre_tres": 0,
+        "sin_candidatas": 0,
+        "vp": 0,
+        "fp": 0,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      }
+    },
+    "confusiones": [
+      {
+        "esperada": "ref-tres",
+        "sugerida": "ref-dos",
+        "tomas": 1
+      },
+      {
+        "esperada": "ref-siete",
+        "sugerida": "ref-cuatro",
+        "tomas": 1
+      },
+      {
+        "esperada": "ref-ocho",
+        "sugerida": "ref-dos",
+        "tomas": 1
+      },
+      {
+        "esperada": "ref-nueve",
+        "sugerida": "ref-dos",
+        "tomas": 1
+      },
+      {
+        "esperada": "ref-mama",
+        "sugerida": "ref-buenos-dias",
+        "tomas": 1
+      },
+      {
+        "esperada": "ref-negro",
+        "sugerida": "ref-cuatro",
+        "tomas": 1
+      },
+      {
+        "esperada": "ref-papa",
+        "sugerida": "ref-dos",
+        "tomas": 1
+      }
+    ],
+    "ajenas_al_catalogo": {
+      "tomas": 7,
+      "con_sugerencia": 3
+    }
+  },
+  "lsec-dtw-3": {
+    "version_motor": "lsec-dtw-3",
+    "version_catalogo": "conadis-lote1-piloto-1",
+    "tomas_conocidas": 20,
+    "senas_sin_muestras": [
+      "ref-abuelo",
+      "ref-adios",
+      "ref-amarillo",
+      "ref-anaranjado",
+      "ref-bienvenido",
+      "ref-buenas-noches",
+      "ref-buenas-tardes",
+      "ref-buenos-dias",
+      "ref-celeste",
+      "ref-conocer",
+      "ref-esposo",
+      "ref-familia",
+      "ref-hijo",
+      "ref-hola",
+      "ref-morado",
+      "ref-mucho-gusto",
+      "ref-nombre",
+      "ref-nosotros",
+      "ref-plomo",
+      "ref-rojo",
+      "ref-rosado"
+    ],
+    "grupos_documentados": false,
+    "latencia_motor_ms": {
+      "p50": 62.825400003930554,
+      "p95": 135.32395000365793
+    },
+    "matriz_dispersa": [
+      {
+        "real": "desconocida",
+        "decision": "rechazo",
+        "n": 6
+      },
+      {
+        "real": "desconocida",
+        "decision": "ref-mama",
+        "n": 1
+      },
+      {
+        "real": "ref-azul",
+        "decision": "ref-azul",
+        "n": 1
+      },
+      {
+        "real": "ref-blanco",
+        "decision": "ref-blanco",
+        "n": 1
+      },
+      {
+        "real": "ref-cuatro",
+        "decision": "ref-cuatro",
+        "n": 1
+      },
+      {
+        "real": "ref-diez",
+        "decision": "rechazo",
+        "n": 1
+      },
+      {
+        "real": "ref-dos",
+        "decision": "rechazo",
+        "n": 1
+      },
+      {
+        "real": "ref-hermano",
+        "decision": "rechazo",
+        "n": 2
+      },
+      {
+        "real": "ref-mama",
+        "decision": "rechazo",
+        "n": 1
+      },
+      {
+        "real": "ref-negro",
+        "decision": "ref-cuatro",
+        "n": 1
+      },
+      {
+        "real": "ref-nueve",
+        "decision": "rechazo",
+        "n": 1
+      },
+      {
+        "real": "ref-ocho",
+        "decision": "rechazo",
+        "n": 1
+      },
+      {
+        "real": "ref-once",
+        "decision": "rechazo",
+        "n": 1
+      },
+      {
+        "real": "ref-papa",
+        "decision": "ref-dos",
+        "n": 1
+      },
+      {
+        "real": "ref-primo",
+        "decision": "ref-uno",
+        "n": 1
+      },
+      {
+        "real": "ref-seis",
+        "decision": "rechazo",
+        "n": 1
+      },
+      {
+        "real": "ref-siete",
+        "decision": "ref-cuatro",
+        "n": 1
+      },
+      {
+        "real": "ref-sobrino",
+        "decision": "rechazo",
+        "n": 1
+      },
+      {
+        "real": "ref-tio",
+        "decision": "rechazo",
+        "n": 1
+      },
+      {
+        "real": "ref-tres",
+        "decision": "rechazo",
+        "n": 1
+      },
+      {
+        "real": "ref-uno",
+        "decision": "ref-uno",
+        "n": 1
+      }
+    ],
+    "f1_micro_catalogo": 0.27586206896551724,
+    "por_estado": {
+      "sin_coincidencia": 9,
+      "experimental": 9,
+      "datos_insuficientes": 3,
+      "ambigua": 6
+    },
+    "precision_sugerencias": 0.4444444444444444,
+    "cobertura_conocidas": 0.4,
+    "exactitud_top_1": 0.2,
+    "exactitud_top_3": 0.2,
+    "por_sena": {
+      "ref-uno": {
+        "tomas": 1,
+        "primera": 1,
+        "entre_tres": 1,
+        "sin_candidatas": 0,
+        "vp": 1,
+        "fp": 1,
+        "fn": 0,
+        "precision": 0.5,
+        "recall": 1.0,
+        "f1": 0.6666666666666666
+      },
+      "ref-diez": {
+        "tomas": 1,
+        "primera": 0,
+        "entre_tres": 0,
+        "sin_candidatas": 1,
+        "vp": 0,
+        "fp": 0,
+        "fn": 1,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "ref-once": {
+        "tomas": 1,
+        "primera": 0,
+        "entre_tres": 0,
+        "sin_candidatas": 1,
+        "vp": 0,
+        "fp": 0,
+        "fn": 1,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "ref-dos": {
+        "tomas": 1,
+        "primera": 0,
+        "entre_tres": 0,
+        "sin_candidatas": 1,
+        "vp": 0,
+        "fp": 1,
+        "fn": 1,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "ref-tres": {
+        "tomas": 1,
+        "primera": 0,
+        "entre_tres": 0,
+        "sin_candidatas": 1,
+        "vp": 0,
+        "fp": 0,
+        "fn": 1,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "ref-cuatro": {
+        "tomas": 1,
+        "primera": 1,
+        "entre_tres": 1,
+        "sin_candidatas": 0,
+        "vp": 1,
+        "fp": 2,
+        "fn": 0,
+        "precision": 0.3333333333333333,
+        "recall": 1.0,
+        "f1": 0.5
+      },
+      "ref-seis": {
+        "tomas": 1,
+        "primera": 0,
+        "entre_tres": 0,
+        "sin_candidatas": 1,
+        "vp": 0,
+        "fp": 0,
+        "fn": 1,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "ref-siete": {
+        "tomas": 1,
+        "primera": 0,
+        "entre_tres": 0,
+        "sin_candidatas": 0,
+        "vp": 0,
+        "fp": 0,
+        "fn": 1,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "ref-ocho": {
+        "tomas": 1,
+        "primera": 0,
+        "entre_tres": 0,
+        "sin_candidatas": 1,
+        "vp": 0,
+        "fp": 0,
+        "fn": 1,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "ref-nueve": {
+        "tomas": 1,
+        "primera": 0,
+        "entre_tres": 0,
+        "sin_candidatas": 1,
+        "vp": 0,
+        "fp": 0,
+        "fn": 1,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "ref-azul": {
+        "tomas": 1,
+        "primera": 1,
+        "entre_tres": 1,
+        "sin_candidatas": 0,
+        "vp": 1,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "ref-blanco": {
+        "tomas": 1,
+        "primera": 1,
+        "entre_tres": 1,
+        "sin_candidatas": 0,
+        "vp": 1,
+        "fp": 0,
+        "fn": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "ref-hermano": {
+        "tomas": 2,
+        "primera": 0,
+        "entre_tres": 0,
+        "sin_candidatas": 2,
+        "vp": 0,
+        "fp": 0,
+        "fn": 2,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "ref-mama": {
+        "tomas": 1,
+        "primera": 0,
+        "entre_tres": 0,
+        "sin_candidatas": 1,
+        "vp": 0,
+        "fp": 1,
+        "fn": 1,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "ref-negro": {
+        "tomas": 1,
+        "primera": 0,
+        "entre_tres": 0,
+        "sin_candidatas": 0,
+        "vp": 0,
+        "fp": 0,
+        "fn": 1,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "ref-papa": {
+        "tomas": 1,
+        "primera": 0,
+        "entre_tres": 0,
+        "sin_candidatas": 0,
+        "vp": 0,
+        "fp": 0,
+        "fn": 1,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "ref-primo": {
+        "tomas": 1,
+        "primera": 0,
+        "entre_tres": 0,
+        "sin_candidatas": 0,
+        "vp": 0,
+        "fp": 0,
+        "fn": 1,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "ref-sobrino": {
+        "tomas": 1,
+        "primera": 0,
+        "entre_tres": 0,
+        "sin_candidatas": 1,
+        "vp": 0,
+        "fp": 0,
+        "fn": 1,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "ref-tio": {
+        "tomas": 1,
+        "primera": 0,
+        "entre_tres": 0,
+        "sin_candidatas": 1,
+        "vp": 0,
+        "fp": 0,
+        "fn": 1,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "ref-hola": {
+        "tomas": 0,
+        "primera": 0,
+        "entre_tres": 0,
+        "sin_candidatas": 0,
+        "vp": 0,
+        "fp": 0,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "ref-adios": {
+        "tomas": 0,
+        "primera": 0,
+        "entre_tres": 0,
+        "sin_candidatas": 0,
+        "vp": 0,
+        "fp": 0,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "ref-buenos-dias": {
+        "tomas": 0,
+        "primera": 0,
+        "entre_tres": 0,
+        "sin_candidatas": 0,
+        "vp": 0,
+        "fp": 0,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "ref-buenas-tardes": {
+        "tomas": 0,
+        "primera": 0,
+        "entre_tres": 0,
+        "sin_candidatas": 0,
+        "vp": 0,
+        "fp": 0,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "ref-buenas-noches": {
+        "tomas": 0,
+        "primera": 0,
+        "entre_tres": 0,
+        "sin_candidatas": 0,
+        "vp": 0,
+        "fp": 0,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "ref-bienvenido": {
+        "tomas": 0,
+        "primera": 0,
+        "entre_tres": 0,
+        "sin_candidatas": 0,
+        "vp": 0,
+        "fp": 0,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "ref-nombre": {
+        "tomas": 0,
+        "primera": 0,
+        "entre_tres": 0,
+        "sin_candidatas": 0,
+        "vp": 0,
+        "fp": 0,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "ref-conocer": {
+        "tomas": 0,
+        "primera": 0,
+        "entre_tres": 0,
+        "sin_candidatas": 0,
+        "vp": 0,
+        "fp": 0,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "ref-mucho-gusto": {
+        "tomas": 0,
+        "primera": 0,
+        "entre_tres": 0,
+        "sin_candidatas": 0,
+        "vp": 0,
+        "fp": 0,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "ref-nosotros": {
+        "tomas": 0,
+        "primera": 0,
+        "entre_tres": 0,
+        "sin_candidatas": 0,
+        "vp": 0,
+        "fp": 0,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "ref-familia": {
+        "tomas": 0,
+        "primera": 0,
+        "entre_tres": 0,
+        "sin_candidatas": 0,
+        "vp": 0,
+        "fp": 0,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "ref-hijo": {
+        "tomas": 0,
+        "primera": 0,
+        "entre_tres": 0,
+        "sin_candidatas": 0,
+        "vp": 0,
+        "fp": 0,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "ref-abuelo": {
+        "tomas": 0,
+        "primera": 0,
+        "entre_tres": 0,
+        "sin_candidatas": 0,
+        "vp": 0,
+        "fp": 0,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "ref-esposo": {
+        "tomas": 0,
+        "primera": 0,
+        "entre_tres": 0,
+        "sin_candidatas": 0,
+        "vp": 0,
+        "fp": 0,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "ref-amarillo": {
+        "tomas": 0,
+        "primera": 0,
+        "entre_tres": 0,
+        "sin_candidatas": 0,
+        "vp": 0,
+        "fp": 0,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "ref-rojo": {
+        "tomas": 0,
+        "primera": 0,
+        "entre_tres": 0,
+        "sin_candidatas": 0,
+        "vp": 0,
+        "fp": 0,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "ref-anaranjado": {
+        "tomas": 0,
+        "primera": 0,
+        "entre_tres": 0,
+        "sin_candidatas": 0,
+        "vp": 0,
+        "fp": 0,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "ref-rosado": {
+        "tomas": 0,
+        "primera": 0,
+        "entre_tres": 0,
+        "sin_candidatas": 0,
+        "vp": 0,
+        "fp": 0,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "ref-morado": {
+        "tomas": 0,
+        "primera": 0,
+        "entre_tres": 0,
+        "sin_candidatas": 0,
+        "vp": 0,
+        "fp": 0,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "ref-celeste": {
+        "tomas": 0,
+        "primera": 0,
+        "entre_tres": 0,
+        "sin_candidatas": 0,
+        "vp": 0,
+        "fp": 0,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      },
+      "ref-plomo": {
+        "tomas": 0,
+        "primera": 0,
+        "entre_tres": 0,
+        "sin_candidatas": 0,
+        "vp": 0,
+        "fp": 0,
+        "fn": 0,
+        "precision": null,
+        "recall": null,
+        "f1": null
+      }
+    },
+    "confusiones": [
+      {
+        "esperada": "ref-siete",
+        "sugerida": "ref-cuatro",
+        "tomas": 1
+      },
+      {
+        "esperada": "ref-negro",
+        "sugerida": "ref-cuatro",
+        "tomas": 1
+      },
+      {
+        "esperada": "ref-papa",
+        "sugerida": "ref-dos",
+        "tomas": 1
+      },
+      {
+        "esperada": "ref-primo",
+        "sugerida": "ref-uno",
+        "tomas": 1
+      }
+    ],
+    "ajenas_al_catalogo": {
+      "tomas": 7,
+      "con_sugerencia": 1
+    }
+  }
+}

@@ -1,0 +1,34 @@
+Manos de las guías del avatar reconstruidas con WiLoR y MANO: solo uso no comercial
+==================================================================================
+
+Qué contiene esta carpeta
+- 37 de las 40 guías (`ref-*.json`) llevan manos reconstruidas con WiLoR sobre el modelo
+  paramétrico MANO. Cada una lo indica en `procesamiento.manos: "wilor-mini"`.
+- `ref-azul.json`, `ref-amarillo.json` y `ref-rojo.json` conservan las manos de MediaPipe Hand
+  porque WiLoR no las mejoraba.
+- Pose, rostro y el resto de cada guía siguen saliendo de MediaPipe. Solo se guardan puntos
+  clave: ningún archivo contiene video ni imágenes.
+
+Herramientas y licencias
+- WiLoR: "WiLoR: End-to-end 3D Hand Localization and Reconstruction in-the-wild", R. A. Potamias,
+  J. Zhang, J. Deng y S. Zafeiriou (2024). https://github.com/rolpotamias/WiLoR
+  Pesos del modelo bajo Creative Commons BY-NC-ND 4.0 (no comercial).
+- wilor-mini (empaquetado de WiLoR usado para la inferencia). https://github.com/warmshao/WiLoR-mini
+- MANO: "Embodied Hands: Modeling and Capturing Hands and Bodies Together", J. Romero,
+  D. Tzionas y M. J. Black, ACM Transactions on Graphics 36(6), 2017. https://mano.is.tue.mpg.de
+  Licencia de investigación no comercial. `MANO_RIGHT.pkl` se obtuvo con registro propio y no se
+  redistribuye: no está en el repositorio ni en la aplicación.
+
+Condición de uso
+Estas guías se generaron y se usan para fines no comerciales (proyecto académico Viseña). No
+deben usarse en un producto o servicio comercial. Si el proyecto pasa a uso comercial, hay que
+regenerar las manos sin WiLoR ni MANO (por ejemplo, volver a MediaPipe) antes de distribuirlo.
+
+Procesamiento
+- Solo fuera de línea, sobre los videos de referencia, con `backend/scripts/manos_wilor.py` y
+  `backend/scripts/extraer_guias_avatar.py --manos`. Nunca se aplica a los usuarios: su video no
+  sale del navegador (RNF-08).
+- Los videos de referencia proceden del diccionario «Gabriel Román» de CONADIS; su uso se rige
+  por lo indicado en docs/fuentes-lsec.md y en ADR-005.
+
+Decisión y resultados: docs/adr/ADR-007-manos-de-referencia-wilor.md (PR-36 y PR-37).

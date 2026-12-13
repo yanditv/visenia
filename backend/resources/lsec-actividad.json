@@ -1,0 +1,459 @@
+{
+  "criterio": "La lateralidad describe la guía. Configuración, orientación, ubicación, coordinación, expresión facial y variantes admisibles quedan pendientes de revisión lingüística salvo indicación explícita. Las magnitudes temporales se miden en cada referencia.",
+  "referencias": {
+    "ref-hola": {
+      "tipo": "configuracion_y_movimiento",
+      "mano_en_guia": "izquierda",
+      "fuente_guia": "https://www.youtube.com/watch?v=RjSDwwE7s9A",
+      "intervalo_ms": [
+        1667,
+        3667
+      ],
+      "descripcion": "Apertura y cierre repetidos de los dedos.",
+      "fuentes_complementarias": [
+        "https://es.scribd.com/doc/157455925/Glosario-Basico-de-Lengua-de-Senas-Ecuatoriana"
+      ]
+    },
+    "ref-adios": {
+      "tipo": "pendiente_revision",
+      "mano_en_guia": "derecha",
+      "fuente_guia": "https://www.youtube.com/watch?v=JpIJ4hAwxw4",
+      "intervalo_ms": [
+        1667,
+        4533
+      ],
+      "descripcion": null,
+      "fuentes_complementarias": []
+    },
+    "ref-buenos-dias": {
+      "tipo": "pendiente_revision",
+      "mano_en_guia": "derecha",
+      "fuente_guia": "https://www.youtube.com/watch?v=sISbDkdcXY8",
+      "intervalo_ms": [
+        2400,
+        4067
+      ],
+      "descripcion": null,
+      "fuentes_complementarias": []
+    },
+    "ref-buenas-tardes": {
+      "tipo": "pendiente_revision",
+      "mano_en_guia": "ambas",
+      "fuente_guia": "https://www.youtube.com/watch?v=Aqfe1Mjyi04",
+      "intervalo_ms": [
+        3200,
+        5133
+      ],
+      "descripcion": null,
+      "fuentes_complementarias": []
+    },
+    "ref-buenas-noches": {
+      "tipo": "pendiente_revision",
+      "mano_en_guia": "derecha",
+      "fuente_guia": "https://www.youtube.com/watch?v=V34jgVmZbfg",
+      "intervalo_ms": [
+        2267,
+        5933
+      ],
+      "descripcion": null,
+      "fuentes_complementarias": []
+    },
+    "ref-bienvenido": {
+      "tipo": "pendiente_revision",
+      "mano_en_guia": "ambas",
+      "fuente_guia": "https://www.youtube.com/watch?v=s8HzwOC0WAw",
+      "intervalo_ms": [
+        1133,
+        2733
+      ],
+      "descripcion": null,
+      "fuentes_complementarias": []
+    },
+    "ref-nombre": {
+      "tipo": "pendiente_revision",
+      "mano_en_guia": "ambas",
+      "fuente_guia": "https://www.youtube.com/watch?v=i5E6fIKBYDM",
+      "intervalo_ms": [
+        1400,
+        3200
+      ],
+      "descripcion": null,
+      "fuentes_complementarias": []
+    },
+    "ref-conocer": {
+      "tipo": "pendiente_revision",
+      "mano_en_guia": "ambas",
+      "fuente_guia": "https://www.youtube.com/watch?v=EooDqQ45slA",
+      "intervalo_ms": [
+        1467,
+        3133
+      ],
+      "descripcion": null,
+      "fuentes_complementarias": []
+    },
+    "ref-mucho-gusto": {
+      "tipo": "pendiente_revision",
+      "mano_en_guia": "derecha",
+      "fuente_guia": "https://www.youtube.com/watch?v=lBJwyFJSTFo",
+      "intervalo_ms": [
+        866,
+        2266
+      ],
+      "descripcion": null,
+      "fuentes_complementarias": []
+    },
+    "ref-nosotros": {
+      "tipo": "pendiente_revision",
+      "mano_en_guia": "derecha",
+      "fuente_guia": "https://www.youtube.com/watch?v=6C5cYslOnUc",
+      "intervalo_ms": [
+        1267,
+        3467
+      ],
+      "descripcion": null,
+      "fuentes_complementarias": []
+    },
+    "ref-familia": {
+      "tipo": "pendiente_revision",
+      "mano_en_guia": "ambas",
+      "fuente_guia": "https://www.youtube.com/watch?v=IM2fn8nBjbY",
+      "intervalo_ms": [
+        2200,
+        4133
+      ],
+      "descripcion": null,
+      "fuentes_complementarias": []
+    },
+    "ref-mama": {
+      "tipo": "pendiente_revision",
+      "mano_en_guia": "izquierda",
+      "fuente_guia": "https://www.youtube.com/watch?v=I4KCuo1wy7M",
+      "intervalo_ms": [
+        1067,
+        3067
+      ],
+      "descripcion": null,
+      "fuentes_complementarias": []
+    },
+    "ref-papa": {
+      "tipo": "pendiente_revision",
+      "mano_en_guia": "derecha",
+      "fuente_guia": "https://www.youtube.com/watch?v=cW3kV10N8oo",
+      "intervalo_ms": [
+        1867,
+        3733
+      ],
+      "descripcion": null,
+      "fuentes_complementarias": []
+    },
+    "ref-hermano": {
+      "tipo": "configuracion_y_movimiento",
+      "mano_en_guia": "ambas",
+      "fuente_guia": "https://www.youtube.com/watch?v=fidexO2WTLs",
+      "intervalo_ms": [
+        1667,
+        3533
+      ],
+      "descripcion": "Movimiento del índice sobre la otra muñeca.",
+      "fuentes_complementarias": [
+        "https://es.scribd.com/doc/157455925/Glosario-Basico-de-Lengua-de-Senas-Ecuatoriana"
+      ]
+    },
+    "ref-hijo": {
+      "tipo": "configuracion_y_movimiento",
+      "mano_en_guia": "ambas",
+      "fuente_guia": "https://www.youtube.com/watch?v=AAJj35KHfFw",
+      "intervalo_ms": [
+        1467,
+        3400
+      ],
+      "descripcion": "Trayectoria descendente detrás de la otra mano.",
+      "fuentes_complementarias": [
+        "https://es.scribd.com/doc/157455925/Glosario-Basico-de-Lengua-de-Senas-Ecuatoriana"
+      ]
+    },
+    "ref-abuelo": {
+      "tipo": "pendiente_revision",
+      "mano_en_guia": "derecha",
+      "fuente_guia": "https://www.youtube.com/watch?v=CkGXrLG3xo0",
+      "intervalo_ms": [
+        1600,
+        3267
+      ],
+      "descripcion": null,
+      "fuentes_complementarias": []
+    },
+    "ref-tio": {
+      "tipo": "pendiente_revision",
+      "mano_en_guia": "derecha",
+      "fuente_guia": "https://www.youtube.com/watch?v=v3jxikbNKe4",
+      "intervalo_ms": [
+        2733,
+        4667
+      ],
+      "descripcion": null,
+      "fuentes_complementarias": []
+    },
+    "ref-primo": {
+      "tipo": "pendiente_revision",
+      "mano_en_guia": "ambas",
+      "fuente_guia": "https://www.youtube.com/watch?v=q-wOR5Mk9nw",
+      "intervalo_ms": [
+        2200,
+        3333
+      ],
+      "descripcion": null,
+      "fuentes_complementarias": []
+    },
+    "ref-sobrino": {
+      "tipo": "pendiente_revision",
+      "mano_en_guia": "izquierda",
+      "fuente_guia": "https://www.youtube.com/watch?v=egkZLq_Dz1M",
+      "intervalo_ms": [
+        1666,
+        3266
+      ],
+      "descripcion": null,
+      "fuentes_complementarias": []
+    },
+    "ref-esposo": {
+      "tipo": "pendiente_revision",
+      "mano_en_guia": "derecha",
+      "fuente_guia": "https://www.youtube.com/watch?v=_7e9BajIyz4",
+      "intervalo_ms": [
+        1267,
+        2733
+      ],
+      "descripcion": null,
+      "fuentes_complementarias": []
+    },
+    "ref-amarillo": {
+      "tipo": "pendiente_revision",
+      "mano_en_guia": "izquierda",
+      "fuente_guia": "https://www.youtube.com/watch?v=H8yG03AaOqc",
+      "intervalo_ms": [
+        1467,
+        2800
+      ],
+      "descripcion": null,
+      "fuentes_complementarias": []
+    },
+    "ref-azul": {
+      "tipo": "pendiente_revision",
+      "mano_en_guia": "derecha",
+      "fuente_guia": "https://www.youtube.com/watch?v=AJfcUyFd2_A",
+      "intervalo_ms": [
+        1733,
+        3333
+      ],
+      "descripcion": null,
+      "fuentes_complementarias": []
+    },
+    "ref-rojo": {
+      "tipo": "pendiente_revision",
+      "mano_en_guia": "derecha",
+      "fuente_guia": "https://www.youtube.com/watch?v=p2lhtZkZOPo",
+      "intervalo_ms": [
+        1933,
+        3200
+      ],
+      "descripcion": null,
+      "fuentes_complementarias": []
+    },
+    "ref-negro": {
+      "tipo": "pendiente_revision",
+      "mano_en_guia": "derecha",
+      "fuente_guia": "https://www.youtube.com/watch?v=nYAF6lkF8Ug",
+      "intervalo_ms": [
+        2000,
+        3700
+      ],
+      "descripcion": null,
+      "fuentes_complementarias": []
+    },
+    "ref-blanco": {
+      "tipo": "pendiente_revision",
+      "mano_en_guia": "derecha",
+      "fuente_guia": "https://www.youtube.com/watch?v=p76GWO2OCE8",
+      "intervalo_ms": [
+        1600,
+        3133
+      ],
+      "descripcion": null,
+      "fuentes_complementarias": []
+    },
+    "ref-anaranjado": {
+      "tipo": "pendiente_revision",
+      "mano_en_guia": "derecha",
+      "fuente_guia": "https://www.youtube.com/watch?v=K2hZCllNv5I",
+      "intervalo_ms": [
+        1333,
+        3067
+      ],
+      "descripcion": null,
+      "fuentes_complementarias": []
+    },
+    "ref-rosado": {
+      "tipo": "pendiente_revision",
+      "mano_en_guia": "derecha",
+      "fuente_guia": "https://www.youtube.com/watch?v=bOlUwhxAA4A",
+      "intervalo_ms": [
+        1533,
+        3467
+      ],
+      "descripcion": null,
+      "fuentes_complementarias": []
+    },
+    "ref-morado": {
+      "tipo": "pendiente_revision",
+      "mano_en_guia": "derecha",
+      "fuente_guia": "https://www.youtube.com/watch?v=HuQDcHX6RXw",
+      "intervalo_ms": [
+        1000,
+        2733
+      ],
+      "descripcion": null,
+      "fuentes_complementarias": []
+    },
+    "ref-celeste": {
+      "tipo": "pendiente_revision",
+      "mano_en_guia": "derecha",
+      "fuente_guia": "https://www.youtube.com/watch?v=2VmoyEbqSgw",
+      "intervalo_ms": [
+        2067,
+        3667
+      ],
+      "descripcion": null,
+      "fuentes_complementarias": []
+    },
+    "ref-plomo": {
+      "tipo": "pendiente_revision",
+      "mano_en_guia": "derecha",
+      "fuente_guia": "https://www.youtube.com/watch?v=xpmLbNpUMVE",
+      "intervalo_ms": [
+        1267,
+        2933
+      ],
+      "descripcion": null,
+      "fuentes_complementarias": []
+    },
+    "ref-uno": {
+      "tipo": "configuracion_sostenida_documental",
+      "mano_en_guia": "derecha",
+      "fuente_guia": "https://www.youtube.com/watch?v=FF5JlbTsiqw",
+      "intervalo_ms": [
+        1067,
+        2467
+      ],
+      "descripcion": "Variante numeral ilustrada. La postura se compara con el tramo central estable de la guía local.",
+      "fuentes_complementarias": [
+        "https://repositorio.espe.edu.ec/server/api/core/bitstreams/6aa1b2b2-6d76-4781-949e-009db5a6576f/content#page=38"
+      ]
+    },
+    "ref-dos": {
+      "tipo": "configuracion_sostenida_documental",
+      "mano_en_guia": "derecha",
+      "fuente_guia": "https://www.youtube.com/watch?v=8CJ1b9A5v8w",
+      "intervalo_ms": [
+        400,
+        1667
+      ],
+      "descripcion": "Variante numeral ilustrada. La postura se compara con el tramo central estable de la guía local.",
+      "fuentes_complementarias": [
+        "https://repositorio.espe.edu.ec/server/api/core/bitstreams/6aa1b2b2-6d76-4781-949e-009db5a6576f/content#page=38"
+      ]
+    },
+    "ref-tres": {
+      "tipo": "configuracion_sostenida_documental",
+      "mano_en_guia": "derecha",
+      "fuente_guia": "https://www.youtube.com/watch?v=-YB8--WTls8",
+      "intervalo_ms": [
+        533,
+        2200
+      ],
+      "descripcion": "Variante numeral ilustrada. La postura se compara con el tramo central estable de la guía local.",
+      "fuentes_complementarias": [
+        "https://repositorio.espe.edu.ec/server/api/core/bitstreams/6aa1b2b2-6d76-4781-949e-009db5a6576f/content#page=38"
+      ]
+    },
+    "ref-cuatro": {
+      "tipo": "configuracion_sostenida_documental",
+      "mano_en_guia": "derecha",
+      "fuente_guia": "https://www.youtube.com/watch?v=a2EmVH64dm8",
+      "intervalo_ms": [
+        667,
+        2200
+      ],
+      "descripcion": "Variante numeral ilustrada. La postura se compara con el tramo central estable de la guía local.",
+      "fuentes_complementarias": [
+        "https://repositorio.espe.edu.ec/server/api/core/bitstreams/6aa1b2b2-6d76-4781-949e-009db5a6576f/content#page=38"
+      ]
+    },
+    "ref-seis": {
+      "tipo": "pendiente_revision",
+      "mano_en_guia": "ambas",
+      "fuente_guia": "https://www.youtube.com/watch?v=eoXk1I7rtKA",
+      "intervalo_ms": [
+        1200,
+        2333
+      ],
+      "descripcion": null,
+      "fuentes_complementarias": []
+    },
+    "ref-siete": {
+      "tipo": "pendiente_revision",
+      "mano_en_guia": "ambas",
+      "fuente_guia": "https://www.youtube.com/watch?v=ObqHf0hZ2Ow",
+      "intervalo_ms": [
+        800,
+        2333
+      ],
+      "descripcion": null,
+      "fuentes_complementarias": []
+    },
+    "ref-ocho": {
+      "tipo": "pendiente_revision",
+      "mano_en_guia": "ambas",
+      "fuente_guia": "https://www.youtube.com/watch?v=9FT7Jum3cyI",
+      "intervalo_ms": [
+        800,
+        2267
+      ],
+      "descripcion": null,
+      "fuentes_complementarias": []
+    },
+    "ref-nueve": {
+      "tipo": "pendiente_revision",
+      "mano_en_guia": "ambas",
+      "fuente_guia": "https://www.youtube.com/watch?v=wrv2MYlA8bc",
+      "intervalo_ms": [
+        467,
+        1867
+      ],
+      "descripcion": null,
+      "fuentes_complementarias": []
+    },
+    "ref-diez": {
+      "tipo": "pendiente_revision",
+      "mano_en_guia": "ambas",
+      "fuente_guia": "https://www.youtube.com/watch?v=nW3knWwKZMA",
+      "intervalo_ms": [
+        1000,
+        2333
+      ],
+      "descripcion": null,
+      "fuentes_complementarias": []
+    },
+    "ref-once": {
+      "tipo": "pendiente_revision",
+      "mano_en_guia": "derecha",
+      "fuente_guia": "https://www.youtube.com/watch?v=otBYFa614qQ",
+      "intervalo_ms": [
+        867,
+        2400
+      ],
+      "descripcion": null,
+      "fuentes_complementarias": []
+    }
+  }
+}

@@ -1,0 +1,11 @@
+Referencias derivadas del AI-Ready Ecuadorian Sign Language Corpus, versión 1.0.0
+Andrès Rubio Proaño, Jorge Banet-Ponce, Xavier Calderón-Hinojosa y Christian Salamea Palacios.
+Fuente: https://doi.org/10.5281/zenodo.21001360
+Licencia del corpus y de los puntos derivados: Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+
+Viseña seleccionó intervalos anotados en ELAN, extrajo puntos de pose y manos
+con MediaPipe y agrupó ejemplos del subconjunto de entrenamiento. Cada registro
+conserva la etiqueta, el intervalo, el identificador de origen y el SHA-256 del
+vídeo. El banco se distribuye como lsec-variantes-v1.json.gz.
+

@@ -1,0 +1,7 @@
+node_modules
+dist
+build
+coverage
+app/public/wasm
+app/public/data/guias-alta-fps-v1.json
+app/public/data/guias-v2

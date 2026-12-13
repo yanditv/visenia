@@ -1,0 +1,11 @@
+*
+!backend/
+!backend/app/
+!backend/app/**
+backend/app/**/__pycache__/
+!backend/requirements.txt
+!contracts/
+!contracts/schemas/
+!contracts/schemas/*.json
+!backend/resources/
+!backend/resources/**

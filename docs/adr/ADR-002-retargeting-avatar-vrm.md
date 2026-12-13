@@ -1,5 +1,7 @@
 # ADR-002: Retargeting y Articulación del Avatar 3D VRM
 
+> **Estado:** Aceptado. La sección 3 (expresiones aplicadas directamente) la modifica [ADR-006](ADR-006-restricciones-anatomicas-solver.md). La animación de las guías se rige por [ADR-005](ADR-005-guias-animacion-separadas-de-evaluacion.md), y la entrega en VRMA está propuesta en [ADR-008](ADR-008-referencias-animadas-vrma.md). El solver es propio (vectorial con IK); Kalidokit no se usa.
+
 ## 1. Contexto y Problema
 
 Para la enseñanza interactiva y el catálogo de señas (RF-07, RF-42), el tutor virtual tridimensional debe:

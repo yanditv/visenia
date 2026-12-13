@@ -1,0 +1,38 @@
+<dialog
+  id="finish-dialog"
+  class="confirm-dialog surface-card"
+  aria-labelledby="finish-title"
+  aria-describedby="finish-help"
+>
+  <form method="dialog">
+    <h2 id="finish-title">¿Finalizar tu visita?</h2>
+    <p id="visit-summary"></p>
+    <p id="finish-help">Al finalizar, se borrará tu avance para que otra persona pueda empezar.</p>
+    <div class="dialog-actions">
+      <button type="submit" class="btn btn-secondary" autofocus>Seguir aprendiendo</button>
+      <button type="button" class="btn btn-primary" id="finish-confirm">Finalizar visita</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog
+  id="idle-dialog"
+  class="confirm-dialog surface-card"
+  aria-labelledby="idle-title"
+  aria-describedby="idle-help"
+>
+  <div class="idle-content">
+    <h2 id="idle-title">¿Quieres continuar?</h2>
+    <p id="idle-help">
+      Toca «Continuar visita» para conservar tu avance. La visita terminará si nadie toca la
+      pantalla.
+    </p>
+    <p aria-live="off"><strong id="idle-seconds">30</strong> segundos restantes</p>
+    <div class="dialog-actions">
+      <button type="button" class="btn btn-secondary" id="idle-finish">Finalizar visita</button>
+      <button type="button" class="btn btn-primary" id="idle-continue" autofocus>
+        Continuar visita
+      </button>
+    </div>
+  </div>
+</dialog>

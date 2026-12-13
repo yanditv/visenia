@@ -1,0 +1,29 @@
+# Laboratorio de investigación LOPDP (RF-33 a RF-38), solo para instalaciones internas.
+# Se suma a la composición base y expone /api/v1/lab/* a través de Caddy:
+#   docker compose --env-file deploy/.env -f deploy/docker-compose.yml -f deploy/docker-compose.lab.yml up -d --build
+# Requiere VISENA_LAB_PIN en deploy/.env. Los datos viven en el volumen deploy_labdata.
+services:
+  lab:
+    build:
+      context: ..
+      dockerfile: backend/Dockerfile
+    container_name: visenia-lab-api
+    restart: unless-stopped
+    command: uvicorn app.legacy:app --host 0.0.0.0 --port 8001 --no-access-log
+    environment:
+      - ENVIRONMENT=development
+      - VISENA_LAB_PIN=${VISENA_LAB_PIN:?Define VISENA_LAB_PIN en deploy/.env}
+      - VISENA_LAB_DB_PATH=/workspace/backend/data/lab_investigacion.sqlite3
+      - VISENA_SQLITE_PATH=/workspace/backend/data/visenia.sqlite3
+      - DATABASE_URL=${VISENA_LAB_DATABASE_URL:-}
+    volumes:
+      - labdata:/workspace/backend/data
+
+  caddy:
+    volumes:
+      - ./Caddyfile.lab:/etc/caddy/lab/laboratorio.caddy:ro
+    depends_on:
+      - lab
+
+volumes:
+  labdata:

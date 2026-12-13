@@ -1,0 +1,125 @@
+.anotador-drawer {
+  min-width: 0;
+  scroll-margin-top: 0.75rem;
+}
+
+.drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: var(--vs-inset);
+  border-bottom: 1px solid var(--vs-line);
+}
+
+.drawer-header h2 {
+  font-size: 1.25rem;
+}
+
+.drawer-body {
+  display: grid;
+  gap: var(--vs-inset);
+  padding: var(--vs-inset);
+}
+
+.camera-controls,
+.grabacion-controls,
+.dialog-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.status-indicator {
+  flex-basis: 100%;
+  font-size: var(--vs-label);
+}
+
+.anotador-card {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+  padding-top: 1rem;
+  border-top: 1px solid var(--vs-line);
+}
+
+.anotador-card h3 {
+  font-size: 1rem;
+}
+
+.btn-record {
+  border-color: var(--vs-bad);
+}
+
+.btn-record.recording {
+  background: var(--vs-tint);
+  color: var(--vs-bad);
+}
+
+.grabacion-info,
+.segmentacion-section,
+.export-actions {
+  display: grid;
+  min-width: 0;
+  gap: 0.375rem;
+}
+
+#record-status[data-state='recording'],
+.export-msg.error {
+  color: var(--vs-bad);
+}
+
+#record-status[data-state='ready'],
+.export-msg.success {
+  color: var(--vs-ok);
+}
+
+.grabacion-info,
+.segmentacion-section,
+.export-msg {
+  font-size: var(--vs-label);
+  overflow-wrap: anywhere;
+}
+
+.segmentacion-section legend {
+  margin-bottom: 0.5rem;
+}
+
+.slider-group {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(4.5rem, auto) minmax(0, 1fr);
+  gap: 0.75rem;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: 0.75rem;
+}
+
+.form-field.full-width {
+  grid-column: 1 / -1;
+}
+
+.confirm-dialog {
+  width: min(100% - 2rem, 30rem);
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  padding: var(--vs-inset);
+  color: var(--vs-ink);
+}
+
+.confirm-dialog::backdrop {
+  background: rgb(26 26 26 / 70%);
+}
+
+.confirm-dialog form {
+  display: grid;
+  gap: 0.875rem;
+}
+
+.dialog-actions {
+  justify-content: flex-end;
+}

@@ -12,7 +12,7 @@ build/
 .cache/
 .vite/
 app/.vite/
-app/public/wasm/
+**/app/public/wasm/
 coverage/
 .turbo/
 .eslintcache
@@ -26,6 +26,7 @@ __pycache__/
 env/
 venv/
 .venv/
+.venv-*/
 build/
 develop-eggs/
 dist/
@@ -67,3 +68,14 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 !.vscode/settings.json
+
+# IA Models
+models/
+
+# Data
+**/data
+
+# Browser vision models and the avatar form part of the runnable LSEC application.
+!frontend/app/public/models/
+!frontend/app/public/models/*.task
+!frontend/app/public/models/visenia.vrm
