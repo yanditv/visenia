@@ -11,14 +11,8 @@ import { CameraService } from './camera/camera-service';
 import { SkeletonRenderer, HolisticFrameLandmarks } from './render/skeleton-renderer';
 import type { VisionRunner } from './vision/vision-runner';
 import type { VrmAvatarViewer } from './avatar/vrm-avatar-viewer';
-import {
-  AVATARES_CULTURALES,
-  buscarAvatar,
-  culturasAvatar,
-  guardarAvatar,
-  leerAvatarGuardado,
-  type AvatarCultural,
-} from './avatar/avatar-catalogo';
+import { almacenLocal, crearSelectorAvatar, etiquetaAvatar } from './avatar/selector-avatar';
+import { crearControlGuia } from './practica/control-guia';
 import { AnnotationService } from './anotador/annotation-service';
 import { createAnnotationPanel } from './anotador/annotation-panel';
 import { PERFILES } from './entorno';
@@ -164,6 +158,29 @@ const reconocimientoLibre = document.getElementById('reconocimiento-libre') as H
 const manoPreferida = document.getElementById('preferred-hand') as HTMLSelectElement;
 reconocimientoLibre.addEventListener('change', cancelarPractica);
 manoPreferida.addEventListener('change', cancelarPractica);
+const controlGuia = crearControlGuia({
+  catalogo: catalogoService,
+  tiempo: playerTimeDisplay,
+  fonologia: fonologiaInfo,
+  progreso: sliderPlayerProgress,
+  reconocimientoLibre,
+  estadoReferencia: referenceStatus,
+  reintentarCatalogo: retryCatalog,
+  selectorSena: selectCatalogoSena,
+  botonReproducir: btnPlayerPlay,
+  actividad: () => actividadActual,
+  fase: () => fase,
+  sesion: () => sessionId,
+  sesionVigente: currentSession,
+  unidad: () => activeUnit,
+  fijarUnidad: (unidad) => {
+    activeUnit = unidad;
+  },
+  visor: () => avatarViewer,
+  actualizarControles,
+  cancelarPractica,
+  refrescarCatalogo: refreshSelectedCatalog,
+});
 cancelPreparation.addEventListener('click', cancelarPractica);
 probarSena.addEventListener('click', () => iniciarPractica());
 
@@ -277,52 +294,12 @@ window.addEventListener(
 
 let avatarViewer: VrmAvatarViewer | null = null;
 let visionService: VisionRunner | null = null;
-let avatarLoad: Promise<unknown> | null = null;
-const almacenAvatar = (() => {
-  try {
-    return typeof localStorage !== 'undefined' ? localStorage : null;
-  } catch {
-    return null;
-  }
-})();
-let avatarSeleccionado = leerAvatarGuardado(almacenAvatar);
-let avatarUrlCargada: string | null = null;
-
-function etiquetaAvatar(avatar: AvatarCultural): string {
-  return avatarCulturalMensajes.opcion(
-    avatarCulturalMensajes.culturas[avatar.cultura],
-    avatarCulturalMensajes.generos[avatar.genero]
-  );
-}
-
-for (const cultura of culturasAvatar()) {
-  const group = document.createElement('optgroup');
-  group.label = avatarCulturalMensajes.culturas[cultura];
-  for (const avatar of AVATARES_CULTURALES.filter((item) => item.cultura === cultura)) {
-    const opt = document.createElement('option');
-    opt.value = avatar.id;
-    opt.textContent = etiquetaAvatar(avatar);
-    group.append(opt);
-  }
-  selectAvatarCultural.append(group);
-}
-selectAvatarCultural.value = avatarSeleccionado.id;
-
-/** Carga el modelo elegido; si cambia la elección mientras carga, repite hasta coincidir. */
-async function cargarAvatarSeleccionado(): Promise<void> {
-  while (avatarViewer && avatarUrlCargada !== avatarSeleccionado.url) {
-    const url = avatarSeleccionado.url;
-    avatarLoad ??= avatarViewer
-      .loadModel(url)
-      .then(() => {
-        avatarUrlCargada = url;
-      })
-      .finally(() => {
-        avatarLoad = null;
-      });
-    await avatarLoad;
-  }
-}
+const selectorAvatar = crearSelectorAvatar({
+  documento: document,
+  select: selectAvatarCultural,
+  almacen: almacenLocal(),
+  visor: () => avatarViewer,
+});
 let visionLoad: Promise<void> | null = null;
 let visionFaulted = false;
 let cameraLoad: Promise<MediaStream> | null = null;
@@ -362,7 +339,7 @@ const progreso = instalarTrayectoria(document, (notas) => {
 });
 const reto = crearReto(
   document,
-  seleccionarGuia,
+  controlGuia.seleccionarGuia,
   (id) => progreso.identificar(id),
   () => {
     catalogoService.pause();
@@ -440,7 +417,7 @@ function refreshSelectedCatalog(referenceId?: string): void {
   retryCatalog.hidden = !failed;
   catalogNotice.hidden =
     !failed && (actividadActual !== 'practica' || senas.some((s) => !catalogoService.isDemo(s)));
-  void actualizarGuia();
+  void controlGuia.actualizarGuia();
 }
 
 async function loadCatalog(): Promise<void> {
@@ -586,7 +563,7 @@ void loadCatalog();
 retryCatalog.addEventListener('click', async () => {
   retryCatalog.disabled = true;
   try {
-    if (actividadActual === 'reto') await actualizarGuia();
+    if (actividadActual === 'reto') await controlGuia.actualizarGuia();
     else await loadCatalog();
   } finally {
     retryCatalog.disabled = false;
@@ -599,7 +576,7 @@ async function prepareAvatar(id: number): Promise<void> {
     const { VrmAvatarViewer } = await import('./avatar/vrm-avatar-viewer');
     if (!currentSession(id)) return;
     avatarViewer ??= new VrmAvatarViewer({ container: avatarContainer });
-    await cargarAvatarSeleccionado();
+    await selectorAvatar.cargar();
     if (!currentSession(id)) return;
     avatarLoading.classList.add('oculto');
     avatarViewer.start();
@@ -623,8 +600,7 @@ async function prepareAvatar(id: number): Promise<void> {
 }
 
 selectAvatarCultural.addEventListener('change', async () => {
-  avatarSeleccionado = buscarAvatar(selectAvatarCultural.value);
-  guardarAvatar(avatarSeleccionado.id, almacenAvatar);
+  const avatarSeleccionado = selectorAvatar.sincronizar();
   if (!avatarViewer) return;
 
   selectAvatarCultural.disabled = true;
@@ -633,7 +609,7 @@ selectAvatarCultural.addEventListener('change', async () => {
     avatarCulturalMensajes.cambiando(etiquetaAvatar(avatarSeleccionado));
   resourceStatus('avatar', mensajes.avatarCargando, 'loading');
   try {
-    await cargarAvatarSeleccionado();
+    await selectorAvatar.cargar();
     avatarViewer.resetPose();
     avatarLoading.classList.add('oculto');
     resourceStatus('avatar', mensajes.avatarListo, 'ready');
@@ -864,91 +840,8 @@ function finalizarVisita() {
 }
 retryResources.addEventListener('click', () => prepareAvatar(sessionId));
 
-function mostrarTiempoGuia(index: number) {
-  const guia = catalogoService.getSelectedSena();
-  if (!guia) return;
-  const { frame_inicio_sena: start, frame_fin_sena: end } = guia.segmentacion;
-  const at = (frame: number) =>
-    ((guia.frames[frame].timestamp_ms - guia.frames[start].timestamp_ms) / 1000).toLocaleString(
-      'es-EC',
-      { maximumFractionDigits: 1 }
-    );
-  playerTimeDisplay.textContent = `${at(index)} / ${at(end)} s`;
-  playerTimeDisplay.dataset.frame = String(index);
-}
-function updateFonologiaDisplay(): void {
-  const sena = catalogoService.getSelectedSena();
-  if (sena) {
-    const params = sena.parametros_fonologicos;
-    fonologiaInfo.textContent = params
-      ? mensajes.fonologia(
-          params.toponema_ubicacion.zona_corporal.replace('_', ' '),
-          params.kinesema_movimiento.tipo_movimiento,
-          params.queirema_configuracion.codigo_forma.replaceAll('_', ' '),
-          params.kinema_orientacion.vector_palma.join(', '),
-          params.prosoponema_no_manual.requerido
-        )
-      : 'Guía experimental. Anotación fonológica pendiente.';
-    sliderPlayerProgress.min = sena.segmentacion.frame_inicio_sena.toString();
-    sliderPlayerProgress.max = sena.segmentacion.frame_fin_sena.toString();
-    sliderPlayerProgress.value = catalogoService.getCurrentFrameIndex().toString();
-    mostrarTiempoGuia(catalogoService.getCurrentFrameIndex());
-  }
-}
-
-async function actualizarGuia() {
-  const nivel = catalogoService.getNivel();
-  const sesion = sessionId;
-  reconocimientoLibre.disabled = !nivel || catalogoService.isDemo(nivel);
-  reconocimientoLibre.checked = actividadActual === 'libre' || reconocimientoLibre.disabled;
-  actualizarControles();
-  if (actividadActual === 'libre') {
-    catalogoService.pause();
-    referenceStatus.textContent = '';
-    return;
-  }
-  if (nivel && 'estado' in nivel) {
-    playerTimeDisplay.textContent = '0/0';
-    referenceStatus.textContent = 'Cargando guía…';
-    fonologiaInfo.textContent = '';
-    try {
-      await catalogoService.cargarGuia();
-    } catch {
-      if (currentSession(sesion) && catalogoService.getNivel() === nivel) {
-        referenceStatus.textContent = 'No se pudo cargar la guía. Vuelve a intentar.';
-        retryCatalog.hidden = false;
-      }
-      return;
-    }
-    if (!currentSession(sesion) || catalogoService.getNivel() !== nivel) return;
-    retryCatalog.hidden = catalogoService.getIsLoaded();
-    actualizarControles();
-  }
-  updateFonologiaDisplay();
-  if (fase === 'guia' && catalogoService.getSelectedSena()) {
-    referenceStatus.textContent = '';
-    reproducirGuia();
-  }
-}
-
-function seleccionarGuia(id: string) {
-  const referencia = catalogoService.getCatalog().find((nivel) => nivel.id === id);
-  if (!referencia || activeUnit === null) return;
-  cancelarPractica();
-  avatarViewer?.resetPose(true);
-  if (actividadActual === 'reto') avatarViewer?.start();
-  if (actividadActual === 'reto' && activeUnit !== referencia.unidad_tematica) {
-    activeUnit = referencia.unidad_tematica;
-    refreshSelectedCatalog(id);
-    return;
-  }
-  catalogoService.selectSena(id);
-  selectCatalogoSena.value = id;
-  void actualizarGuia();
-}
-
 selectCatalogoSena.addEventListener('change', () => {
-  seleccionarGuia(selectCatalogoSena.value);
+  controlGuia.seleccionarGuia(selectCatalogoSena.value);
 });
 document.getElementById('practice-next')!.addEventListener('click', () => {
   if (activeUnit === null) return;
@@ -956,7 +849,7 @@ document.getElementById('practice-next')!.addEventListener('click', () => {
   const indice = referencias.findIndex((ref) => ref.id === catalogoService.getNivel()?.id);
   const siguiente = referencias[(indice + 1) % referencias.length];
   if (siguiente) {
-    seleccionarGuia(siguiente.id);
+    controlGuia.seleccionarGuia(siguiente.id);
     avatarSource.focus();
   }
 });
@@ -992,17 +885,11 @@ sliderPlayerProgress.addEventListener('input', () => {
     if (update.landmarks) {
       avatarViewer?.updatePose(update.landmarks, false);
     }
-    mostrarTiempoGuia(targetFrame);
+    controlGuia.mostrarTiempoGuia(targetFrame);
   }
 });
 
-function reproducirGuia() {
-  catalogoService.seekFrame(0);
-  catalogoService.play();
-  btnPlayerPlay.textContent = mensajes.pausar;
-  btnPlayerPlay.classList.add('playing');
-}
-btnPlayerRestart.addEventListener('click', reproducirGuia);
+btnPlayerRestart.addEventListener('click', controlGuia.reproducirGuia);
 
 function actualizarControles() {
   const guiaDisponible = !!catalogoService.getSelectedSena();
@@ -1047,7 +934,8 @@ function cambiarFase(nueva: Fase) {
         ? 'Cámara preparada. Prepárate para hacer la seña.'
         : '';
   if (fase === 'cuenta' || fase === 'espejo') catalogoService.pause();
-  if (guia && actividadActual !== 'libre' && catalogoService.getSelectedSena()) reproducirGuia();
+  if (guia && actividadActual !== 'libre' && catalogoService.getSelectedSena())
+    controlGuia.reproducirGuia();
   avatarViewer?.resetPose(true);
   actualizarControles();
 }
@@ -1086,7 +974,7 @@ async function detectarCuadro(timestamp: number) {
       annotation.isRecording() ? 'ambas' : manos,
       annotation.isRecording() ||
         reconocimientoLibre.checked ||
-        requiereRostro(catalogoService.getNivel())
+        controlGuia.requiereRostro(catalogoService.getNivel())
     );
     if (token !== cameraRequest || !cameraService.isRunning()) return;
     totalInferenciaMs += performance.now() - timestamp;
@@ -1099,14 +987,6 @@ async function detectarCuadro(timestamp: number) {
   } finally {
     inferencePending = false;
   }
-}
-
-function requiereRostro(nivel: ReturnType<CatalogoPlayerService['getNivel']>) {
-  if (!nivel) return true;
-  return (
-    !('parametros_fonologicos' in nivel) ||
-    nivel.parametros_fonologicos?.prosoponema_no_manual?.requerido !== false
-  );
 }
 
 let lastDetection: Awaited<ReturnType<VisionRunner['detect']>> = {
@@ -1220,7 +1100,7 @@ function animationLoop(timestamp: number) {
       const frameValue = String(guideUpdate.frameIndex);
       if (sliderPlayerProgress.value !== frameValue) sliderPlayerProgress.value = frameValue;
       if (playerTimeDisplay.dataset.frame !== frameValue) {
-        mostrarTiempoGuia(guideUpdate.frameIndex);
+        controlGuia.mostrarTiempoGuia(guideUpdate.frameIndex);
       }
     }
   } else {

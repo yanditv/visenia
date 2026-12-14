@@ -229,6 +229,8 @@ exports.boot = (options = {}) => {
     './vision/vision-runner': { VisionRunner: Vision },
     './avatar/vrm-avatar-viewer': { VrmAvatarViewer: Viewer },
     './avatar/avatar-catalogo': load('src/avatar/avatar-catalogo.ts'),
+    './avatar/selector-avatar': load('src/avatar/selector-avatar.ts'),
+    './practica/control-guia': load('src/practica/control-guia.ts'),
     './catalogo/catalogo-service': { CatalogoPlayerService: Catalog },
     './render/skeleton-renderer': { SkeletonRenderer: Renderer },
     './anotador/annotation-panel': load('src/anotador/annotation-panel.ts'),
