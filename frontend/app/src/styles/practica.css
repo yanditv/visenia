@@ -111,7 +111,8 @@
   width: 100%;
   height: clamp(16rem, 50svh, 35rem);
   overflow: hidden;
-  background: var(--vs-dark) url('/media/avatar-background.webp') center / cover no-repeat;
+  /* Fondo claro y liso: las manos y el rostro de los seis avatares contrastan sin distracciones. */
+  background: linear-gradient(180deg, #f5f8fb 0%, #dfe7ef 100%);
 }
 
 .avatar-wrapper canvas {

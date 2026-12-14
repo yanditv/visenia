@@ -684,7 +684,9 @@ export class VrmAvatarViewer {
           0.45
         );
         const relPitch = headPitch - torsoPitch;
-        const relYaw = headYaw - torsoYaw;
+        // La guía se dirige al aprendiz: el giro lateral de la intérprete (que mira al
+        // interlocutor o al texto del video) haría que el avatar señe hacia un costado.
+        const relYaw = this.mirrored === false ? 0 : headYaw - torsoYaw;
         const relRoll = headRoll - torsoRoll;
         this.rigBoneQuat(
           VRMHumanBoneName.Neck,
@@ -1165,8 +1167,9 @@ export class VrmAvatarViewer {
       -0.16,
       0.16
     );
+    // En la guía la mirada va al frente, hacia el aprendiz, igual que la cabeza.
     const eyeQuat = new THREE.Quaternion().setFromEuler(
-      new THREE.Euler(gazePitch * 0.25, gazeYaw * 0.3, 0)
+      new THREE.Euler(gazePitch * 0.25, this.mirrored === false ? 0 : gazeYaw * 0.3, 0)
     );
     if (!this.overrideBones?.has('leftEye'))
       this.rigBoneQuat(VRMHumanBoneName.LeftEye, eyeQuat, 0.4);

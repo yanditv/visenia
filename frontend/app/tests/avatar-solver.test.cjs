@@ -472,6 +472,28 @@ test('torso y cabeza siguen inclinaciones vectoriales y regresan a reposo', () =
   assert.ok(bones.get('head').quaternion.angleTo(new THREE.Quaternion()) < 1e-4);
 });
 
+test('en la guía cabeza y mirada no giran hacia un costado; en el espejo sí', () => {
+  const p = pose();
+  p[7] = point(0.6, 0.25, 0.08);
+  p[8] = point(0.4, 0.25, -0.08);
+  p[0] = point(0.56, 0.3, -0.1);
+  const mirada = { eyeLookOutLeft: 0.8, eyeLookInRight: 0.8 };
+  const espejo = rig();
+  const guia = rig();
+  guia.v.mirrored = false;
+  for (let i = 0; i < 60; i++) {
+    espejo.v.applyDirectMirrorKinematics({ pose: p });
+    guia.v.applyDirectMirrorKinematics({ pose: p });
+    espejo.v.applyExpressions(mirada);
+    guia.v.applyExpressions(mirada);
+  }
+  const yaw = (bone) => new THREE.Euler().setFromQuaternion(bone.quaternion, 'XYZ').y;
+  assert.ok(Math.abs(yaw(espejo.bones.get('head'))) > 0.05);
+  assert.ok(Math.abs(yaw(espejo.bones.get('leftEye'))) > 0.03);
+  for (const bone of ['neck', 'head', 'leftEye', 'rightEye'])
+    assert.ok(Math.abs(yaw(guia.bones.get(bone))) < 1e-3, bone);
+});
+
 test('sanitizeMaterials fuerza opacidad/recorte en piel, ropa, dientes y córnea sin transmisión, conservando cejas y cabello', () => {
   const { v } = rig();
   const makeMat = (name, props = {}) => {
