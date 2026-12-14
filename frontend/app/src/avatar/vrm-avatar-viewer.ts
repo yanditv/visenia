@@ -342,7 +342,7 @@ export class VrmAvatarViewer {
       for (const mat of materials) {
         if (!mat) continue;
         const name = mat.name ?? '';
-        if (/(eyebrow|eyelash|afro|ponytail)/i.test(name)) continue;
+        if (/(eyebrow|eyelash|afro|ponytail|pelo)/i.test(name)) continue;
         if (/teeth/i.test(name)) {
           mat.alphaTest = 0.5;
           mat.transparent = false;
