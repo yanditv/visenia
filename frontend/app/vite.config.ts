@@ -1,6 +1,5 @@
 import { defineConfig } from 'vite';
 import tailwindcss from '@tailwindcss/vite';
-import { createRequire } from 'module';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createHash } from 'node:crypto';
@@ -15,9 +14,6 @@ function bajoDemanda(path: string): boolean {
   if (path === buscarAvatar(AVATAR_PREDETERMINADO).url) return false;
   return /^\/models\/[^/]+\.vrm$/.test(path) || /^\/data\/guias-v2\/[^/]+\.json$/.test(path);
 }
-
-const require = createRequire(import.meta.url);
-const kalidokitEsPath = require.resolve('kalidokit/dist/kalidokit.es.js');
 
 export default defineConfig({
   plugins: [
@@ -88,11 +84,6 @@ export default defineConfig({
       },
     },
   ],
-  resolve: {
-    alias: {
-      kalidokit: kalidokitEsPath,
-    },
-  },
   server: {
     proxy: {
       '/api': {

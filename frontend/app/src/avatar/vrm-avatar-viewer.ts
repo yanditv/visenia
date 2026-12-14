@@ -8,7 +8,7 @@
  * - Blendshapes faciales para expresiones prosoponémicas
  * - Prioridad para vrm_pose_override (ADR-002)
  *
- * Dependencias: three, @pixiv/three-vrm, kalidokit
+ * Dependencias: three, @pixiv/three-vrm (solver vectorial propio, ADR-002)
  */
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';

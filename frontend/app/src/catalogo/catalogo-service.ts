@@ -4,7 +4,7 @@
  * Administra el catálogo de señas fonológicas maestras y el reproductor del avatar 3D:
  * - Filtros por unidad temática, dificultad y búsqueda por glosa (RF-07)
  * - Control de reproducción interactivo: Play / Pausa / Scrubbing / Velocidad 1x y 0.5x (RF-08)
- * - Emisión de landmarks por fotograma para el solver Kalidokit
+ * - Emisión de landmarks por fotograma para el solver vectorial del avatar (ADR-002)
  */
 import { Quaternion } from 'three/src/math/Quaternion.js';
 import { clienteLsec } from '../../../../contracts/typescript/cliente-lsec';

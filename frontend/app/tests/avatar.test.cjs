@@ -318,3 +318,12 @@ test('la simulación y su pose métrica conservan la misma dirección vertical',
   const worldDirection = frame.poseWorld[13].y - frame.poseWorld[11].y;
   assert.ok(imageDirection * worldDirection > 0);
 });
+
+test('el frontend no depende ni configura alias para kalidokit', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const raiz = path.join(__dirname, '..');
+  const pkg = JSON.parse(fs.readFileSync(path.join(raiz, 'package.json'), 'utf8'));
+  assert.equal(pkg.dependencies.kalidokit, undefined);
+  assert.doesNotMatch(fs.readFileSync(path.join(raiz, 'vite.config.ts'), 'utf8'), /kalidokit/i);
+});
