@@ -2,9 +2,13 @@ name: CI - Integración Continua Viseña
 
 on:
   push:
-    branches: [main]
+    branches: [main, develop, development-Frontend, development-backend]
   pull_request:
-    branches: [main]
+    branches: [main, develop, development-Frontend, development-backend]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   format-and-lint:
