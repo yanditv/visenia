@@ -6,21 +6,21 @@ import * as THREE from 'three';
 import { VRM, VRMHumanBoneName } from '@pixiv/three-vrm';
 import { LandmarkPoint } from '../render/skeleton-renderer';
 
-export const FINGER_NAMES = ['Index', 'Middle', 'Ring', 'Little'] as const;
-export const FINGER_STARTS = [5, 9, 13, 17] as const;
+const FINGER_NAMES = ['Index', 'Middle', 'Ring', 'Little'] as const;
+const FINGER_STARTS = [5, 9, 13, 17] as const;
 /** Flexión permitida (rad) en proximal, media y distal: poca hiperextensión, cierre completo. */
-export const FINGER_FLEX_LIMITS: readonly (readonly [number, number])[] = [
+const FINGER_FLEX_LIMITS: readonly (readonly [number, number])[] = [
   [-0.35, 1.65],
   [-0.1, 1.9],
   [-0.1, 1.4],
 ];
 /** Flexión (rad) de las falanges media y distal que se toma como ruido de una mano recta. */
-export const FINGER_FLEX_DEADZONE = 0.12;
+const FINGER_FLEX_DEADZONE = 0.12;
 /** Huesos de dedo que el solver siempre anima (mano detectada o relajación). */
 export const FALANGE_SOLVER =
   /(?:Thumb|Index|Middle|Ring|Little)(?:Metacarpal|Proximal|Intermediate|Distal)$/;
 /** Apertura lateral máxima (rad) de la falange proximal respecto de su metacarpiano. */
-export const FINGER_SPREAD_LIMIT = 0.3;
+const FINGER_SPREAD_LIMIT = 0.3;
 
 /** Lo que la articulación de dedos necesita del visor: rig, slerp por hueso y orientación de palma. */
 export interface FingerRigContext {
@@ -82,7 +82,7 @@ export function applyFingerArticulations(
  * media y la distal solo flexionan hacia la palma. Sin estos límites, el ruido de profundidad de
  * MediaPipe se convertía en giros laterales y torsiones: dedos en garra con la mano abierta.
  */
-export function applyFingerHinges(
+function applyFingerHinges(
   ctx: FingerRigContext,
   side: 'right' | 'left',
   direction: (a: number, b: number) => THREE.Vector3

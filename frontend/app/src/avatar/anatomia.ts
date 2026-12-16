@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 
 /** Ángulo del brazo en reposo respecto de la pose en T del rig normalizado. */
-export const ARM_REST_ANGLE = 1.32;
+const ARM_REST_ANGLE = 1.32;
 
 /**
  * Límites anatómicos de la muñeca (rad) en el rig normalizado, cuya palma en reposo mira a -Y:

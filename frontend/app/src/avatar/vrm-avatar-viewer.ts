@@ -32,6 +32,7 @@ import {
 } from './anatomia';
 import { sanitizeVrmMaterials } from './materiales';
 import { FALANGE_SOLVER, FingerRigContext, applyFingerArticulations, relaxFingers } from './dedos';
+import { AVATAR_PREDETERMINADO, buscarAvatar } from './avatar-catalogo';
 
 export {
   GIRO_ANTEBRAZO,
@@ -45,8 +46,8 @@ export {
   swingTwistX,
 } from './anatomia';
 
-/** Ruta pública del modelo VRM del proyecto */
-export const VRM_MODEL_URL = '/models/afro-hombre.vrm';
+/** Ruta pública del modelo VRM predeterminado (derivada del catálogo cultural). */
+export const VRM_MODEL_URL = buscarAvatar(AVATAR_PREDETERMINADO).url;
 
 /** Tope de píxeles dibujados: una pantalla grande no multiplica el costo de GPU. */
 const MAX_DRAW_PIXELS = 1_000_000;
@@ -220,16 +221,9 @@ export class VrmAvatarViewer {
             new THREE.Plane(new THREE.Vector3(0, 1, 0), -this.waistHeight),
           ];
           this.resize(this.container.clientWidth, this.container.clientHeight);
-
-          console.log('[VrmAvatarViewer] ✓ Modelo VRM cargado:', url);
           resolve(vrm);
         },
-        (progress) => {
-          if (progress.total > 0) {
-            const pct = ((progress.loaded / progress.total) * 100).toFixed(0);
-            console.log(`[VrmAvatarViewer] Cargando modelo: ${pct}%`);
-          }
-        },
+        undefined,
         (error) => {
           console.error('[VrmAvatarViewer] Error al cargar VRM:', error);
           reject(error);
