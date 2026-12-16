@@ -111,7 +111,7 @@
   width: 100%;
   height: clamp(16rem, 50svh, 35rem);
   overflow: hidden;
-  /* Fondo claro y liso: las manos y el rostro de los seis avatares contrastan sin distracciones. */
+  /* Fondo claro y liso: las manos y el rostro de los diez avatares contrastan sin distracciones. */
   background: linear-gradient(180deg, #f5f8fb 0%, #dfe7ef 100%);
 }
 

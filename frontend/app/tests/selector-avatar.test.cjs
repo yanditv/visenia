@@ -41,9 +41,9 @@ function montar(guardado) {
   return { store, select, selector, cargas };
 }
 
-test('el selector agrupa los 6 avatares por cultura y refleja el avatar guardado', () => {
+test('el selector agrupa los 10 avatares por cultura y refleja el avatar guardado', () => {
   const { select, selector } = montar('kichwa-mujer');
-  assert.equal(select.children.length, 3);
+  assert.equal(select.children.length, 5);
   const opciones = select.children.flatMap((grupo) => grupo.children);
   assert.deepEqual(
     opciones.map((o) => o.value).sort(),
@@ -103,5 +103,5 @@ test('sin visor la carga no hace nada', async () => {
     visor: () => null,
   });
   await selector.cargar();
-  assert.equal(selector.seleccionado().id, 'afro-hombre');
+  assert.equal(selector.seleccionado().id, 'mestizo-hombre');
 });

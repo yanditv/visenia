@@ -1,4 +1,4 @@
-export type CulturaAvatar = 'afroecuatoriana' | 'kichwa' | 'montubia';
+export type CulturaAvatar = 'afroecuatoriana' | 'kichwa' | 'montubia' | 'mestiza' | 'shuar';
 export type GeneroAvatar = 'hombre' | 'mujer';
 
 export interface AvatarCultural {
@@ -45,9 +45,33 @@ export const AVATARES_CULTURALES: readonly AvatarCultural[] = [
     genero: 'mujer',
     url: '/models/montubio-mujer.vrm',
   },
+  {
+    id: 'mestizo-hombre',
+    cultura: 'mestiza',
+    genero: 'hombre',
+    url: '/models/mestizo-hombre.vrm',
+  },
+  {
+    id: 'mestizo-mujer',
+    cultura: 'mestiza',
+    genero: 'mujer',
+    url: '/models/mestizo-mujer.vrm',
+  },
+  {
+    id: 'shuar-hombre',
+    cultura: 'shuar',
+    genero: 'hombre',
+    url: '/models/shuar-hombre.vrm',
+  },
+  {
+    id: 'shuar-mujer',
+    cultura: 'shuar',
+    genero: 'mujer',
+    url: '/models/shuar-mujer.vrm',
+  },
 ];
 
-export const AVATAR_PREDETERMINADO = 'afro-hombre';
+export const AVATAR_PREDETERMINADO = 'mestizo-hombre';
 export const AVATAR_STORAGE_KEY = 'visenia:avatar-cultural';
 
 export function buscarAvatar(id: string | null | undefined): AvatarCultural {

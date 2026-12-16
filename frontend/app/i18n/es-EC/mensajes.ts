@@ -101,7 +101,13 @@ export const camaraMensajes = {
   predeterminada: 'Cámara predeterminada',
 };
 export const avatarCulturalMensajes = {
-  culturas: { afroecuatoriana: 'Afroecuatoriana', kichwa: 'Kichwa', montubia: 'Montubia' },
+  culturas: {
+    afroecuatoriana: 'Afroecuatoriana',
+    kichwa: 'Kichwa',
+    montubia: 'Montubia',
+    mestiza: 'Mestiza',
+    shuar: 'Shuar',
+  },
   generos: { hombre: 'Hombre', mujer: 'Mujer' },
   opcion: (cultura: string, genero: string) => `${cultura} · ${genero}`,
   cambiando: (nombre: string) => `Cargando avatar ${nombre}…`,

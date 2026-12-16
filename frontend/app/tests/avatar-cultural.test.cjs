@@ -46,12 +46,12 @@ const HUESOS_RETARGETING = [
   ]),
 ];
 
-test('catálogo cultural tiene 6 avatares en 3 culturas y fallback seguro de almacenamiento', () => {
-  assert.equal(AVATARES_CULTURALES.length, 6);
+test('catálogo cultural tiene 10 avatares en 5 culturas y fallback seguro de almacenamiento', () => {
+  assert.equal(AVATARES_CULTURALES.length, 10);
   const culturas = culturasAvatar();
-  assert.deepEqual(culturas, ['afroecuatoriana', 'kichwa', 'montubia']);
+  assert.deepEqual(culturas, ['afroecuatoriana', 'kichwa', 'montubia', 'mestiza', 'shuar']);
   const ids = new Set(AVATARES_CULTURALES.map((a) => a.id));
-  assert.equal(ids.size, 6);
+  assert.equal(ids.size, 10);
 
   for (const cultura of culturas) {
     const generos = AVATARES_CULTURALES.filter((a) => a.cultura === cultura).map((a) => a.genero);
@@ -99,8 +99,8 @@ test('cada modelo VRM cultural existe y cumple estructura VRM 1.0, huesos y expr
   }
 });
 
-test('el avatar predeterminado afro-hombre coincide con VRM_MODEL_URL', () => {
-  assert.equal(buscarAvatar('afro-hombre').url, VRM_MODEL_URL);
+test('el avatar predeterminado mestizo-hombre coincide con VRM_MODEL_URL', () => {
+  assert.equal(buscarAvatar(AVATAR_PREDETERMINADO).url, VRM_MODEL_URL);
 });
 
 test('cambiar el selector de avatar cultural durante la práctica carga el nuevo modelo', async () => {
